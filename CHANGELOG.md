@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.0-preview.0.12.1] - 2026-11-28
+
+### Fixed
+
+- A stored `datetime` keeps the fraction of its second when a query is translated, and its parts are read in UTC whatever the session's `TimeZone` is (#110, #113).
+- A cell parsed as a number of another type no longer gives a different result than over the enumerated rows: an unsigned column is read as its own type (`ushort?`, `uint?`, `ulong?`), a parse that would wrap in C# stays a parse of the text, and a `double` cell parsed as a `double` is read as the column, so NaN compares as in .NET.
+- `UnionBy` over rows of different tables throws `NotSupportedException`, as the other set operations do.
+- A row of the second side of a set operation or of the step of a `WithRecursive`, read through `DefaultIfEmpty`, is `null` where it is missing.
+- `row.Cells.Count` is read in the lambdas of `Enumerable` operators and window functions, and the count of the missing row of a left join is NULL.
+- A captured query is inlined when it is held as `IEnumerable<T>`, by a constant or returned by an invoked delegate, and a lambda held in a variable is used as the selector it stands for.
+- `Max`/`Min` of an array listing a cell parsed bare are NULL where the cell is.
+- `FirstOrDefault`, `SingleOrDefault` and `LastOrDefault` return the default they are given, of any shape, with or without a predicate.
+- `char` results are read.
+
+### Changed
+
+- Updated the `Linq.Expressions.Translation.PostgreSql` dependency from 0.1.0-preview.0.10.0 to 0.1.0-preview.0.10.2.
+
 ## [0.1.0-preview.0.12.0] - 2026-11-25
 
 ### Added
