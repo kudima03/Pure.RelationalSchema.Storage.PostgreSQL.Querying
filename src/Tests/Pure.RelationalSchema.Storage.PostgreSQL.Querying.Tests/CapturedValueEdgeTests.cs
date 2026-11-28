@@ -2,8 +2,6 @@ using System.Globalization;
 using Pure.RelationalSchema.Abstractions.Column;
 using Pure.RelationalSchema.Storage.Abstractions;
 
-#pragma warning disable xUnit1004
-
 namespace Pure.RelationalSchema.Storage.PostgreSQL.Querying.Tests;
 
 /// <summary>
@@ -14,10 +12,6 @@ namespace Pure.RelationalSchema.Storage.PostgreSQL.Querying.Tests;
 /// </summary>
 public sealed record CapturedValueEdgeTests : IClassFixture<ExecutionFixture>
 {
-    private const string UntypedNull =
-        "#111 (translator #152): a null captured value is written as an untyped "
-        + "NULL, ";
-
     private readonly ExecutionFixture _fixture;
 
     public CapturedValueEdgeTests(ExecutionFixture fixture)
@@ -54,10 +48,7 @@ public sealed record CapturedValueEdgeTests : IClassFixture<ExecutionFixture>
         Enumeration.AssertSameValue(db => WithoutNull(db.Values).Max(x => none));
     }
 
-    [Fact(
-        Skip = UntypedNull
-            + "which PostgreSQL takes for text: operator does not exist: text >= integer."
-    )]
+    [Fact]
     public void ComparesAConditionalOfANullCapturedValue()
     {
         long? none = null;
@@ -71,7 +62,7 @@ public sealed record CapturedValueEdgeTests : IClassFixture<ExecutionFixture>
         );
     }
 
-    [Fact(Skip = UntypedNull + "so SUM has no type: function sum(unknown) is not unique.")]
+    [Fact]
     public void SumsANullCapturedValue()
     {
         long? none = null;

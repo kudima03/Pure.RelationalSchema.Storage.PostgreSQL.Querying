@@ -1,5 +1,3 @@
-#pragma warning disable xUnit1004 // Tests blocked on a fix are skipped with the reason.
-
 using System.Globalization;
 using Linq.Expressions.Translation.PostgreSql;
 
@@ -150,11 +148,7 @@ public sealed record FrameDefectTests : IClassFixture<ExecutionFixture>
         );
     }
 
-    [Fact(
-        Skip = "#111 (translator #153): Range(-decimal.MaxValue, 0) over a bigint "
-            + "key writes 9223372036854775807 PRECEDING, which PostgreSQL adds to the "
-            + "key of each row: the frames of the keys it overflows miss rows"
-    )]
+    [Fact]
     public void RangesByAnOffsetBeyondBigintOverABigintKey()
     {
         RangesByAnOffsetThatIsNoBigintOverABigintKey(
@@ -247,11 +241,7 @@ public sealed record FrameDefectTests : IClassFixture<ExecutionFixture>
         );
     }
 
-    [Fact(
-        Skip = "#111 (translator #153): RangeMonths(int.MinValue, 0) writes an "
-            + "interval of 2147483647 months, which PostgreSQL subtracts from the key "
-            + "of each row (22008: timestamp out of range)"
-    )]
+    [Fact]
     public void CountsTheRowsOfAFrameFromTheSmallestMonthOffset()
     {
         Enumeration.AssertSameElements(
