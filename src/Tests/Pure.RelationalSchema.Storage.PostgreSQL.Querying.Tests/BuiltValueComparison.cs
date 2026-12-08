@@ -100,8 +100,9 @@ internal sealed record BuiltValueComparison
 
     /// <summary>
     /// The text of a value that tells null from empty text, names the type of a
-    /// number, writes dates and times to the tick with their kind and shows the
-    /// items of tuples.
+    /// number, writes dates and times to the tick with their kind, a
+    /// <see cref="DateTimeOffset"/> as its instant, whatever its offset, and bytes
+    /// in hexadecimal, and shows the items of tuples.
     /// </summary>
     public static string Canonical<T>(T value)
     {
@@ -117,12 +118,14 @@ internal sealed record BuiltValueComparison
                 + ")",
             DateTime moment => "DateTime:"
                 + moment.ToString("O", CultureInfo.InvariantCulture),
-            DateOnly day => "DateOnly:"
-                + day.ToString("O", CultureInfo.InvariantCulture),
+            DateOnly day => "DateOnly:" + day.ToString("O", CultureInfo.InvariantCulture),
             TimeOnly time => "TimeOnly:"
                 + time.ToString("O", CultureInfo.InvariantCulture),
             TimeSpan span => "TimeSpan:"
                 + span.ToString("c", CultureInfo.InvariantCulture),
+            DateTimeOffset instant => "DateTimeOffset:"
+                + instant.UtcDateTime.ToString("O", CultureInfo.InvariantCulture),
+            byte[] bytes => "Byte[]:" + Convert.ToHexString(bytes),
             _ => value.GetType().Name
                 + ":"
                 + Convert.ToString(value, CultureInfo.InvariantCulture),

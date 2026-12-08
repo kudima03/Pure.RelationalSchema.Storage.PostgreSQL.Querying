@@ -38,7 +38,7 @@ internal sealed record ColumnProperty
 
     private static readonly MethodInfo Numeric = typeof(decimal).GetMethod(
         nameof(decimal.Parse),
-        [typeof(string), typeof(IFormatProvider)]
+        [typeof(string), typeof(NumberStyles), typeof(IFormatProvider)]
     )!;
 
     private static readonly MethodInfo Decoded = typeof(Encoding).GetMethod(
@@ -326,7 +326,9 @@ internal sealed record ColumnProperty
     /// The shortest round-trip text of a floating-point number, as .NET writes it.
     /// PostgreSQL writes the exponent in lower case, and uses the exponent form from
     /// a lower magnitude than .NET: in between, the text goes through a numeric,
-    /// which writes the same digits in the plain form.
+    /// which writes the same digits in the plain form. The numeric is parsed with
+    /// <see cref="NumberStyles.Float"/>, the styles that read an exponent: the
+    /// translator fails a parse on a text .NET does not read with its styles.
     /// </summary>
     private static ConditionalExpression Floating(
         Expression value,
@@ -345,6 +347,7 @@ internal sealed record ColumnProperty
                 Expression.Call(
                     Numeric,
                     text,
+                    Expression.Constant(NumberStyles.Float),
                     Expression.Constant(CultureInfo.InvariantCulture)
                 )
             ),

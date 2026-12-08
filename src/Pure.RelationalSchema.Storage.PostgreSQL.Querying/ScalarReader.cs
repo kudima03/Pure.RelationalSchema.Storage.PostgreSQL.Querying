@@ -5,9 +5,12 @@ namespace Pure.RelationalSchema.Storage.PostgreSQL.Querying;
 
 /// <summary>
 /// Reads one value of a scalar type: text from the bytes of a <c>bytea</c> column,
-/// and any other value converted to the type (a value of the type stays as it is).
-/// NULL is null for a reference or nullable type, where a value type has no value
-/// to give for it.
+/// an enum from the number of its underlying type, a <see cref="DateTimeOffset"/>
+/// from the instant of a <c>timestamptz</c>, at the UTC offset, or from a
+/// <c>timestamp</c> as .NET converts a <see cref="DateTime"/> of no kind, a local
+/// time, and any other value converted to the type (a value of the type, the bytes
+/// of a <c>bytea</c> among them, stays as it is). NULL is null for a reference or
+/// nullable type, where a value type has no value to give for it.
 /// </summary>
 internal sealed record ScalarReader : IResultReader
 {
@@ -28,6 +31,16 @@ internal sealed record ScalarReader : IResultReader
         object value = record.GetValue(offset);
         return value is DBNull ? Null()
             : _type == typeof(string) ? new CellText(value).TextValue
+            : _type.IsEnum
+                ? Enum.ToObject(
+                    _type,
+                    Convert.ChangeType(
+                        value,
+                        Enum.GetUnderlyingType(_type),
+                        CultureInfo.InvariantCulture
+                    )
+                )
+            : _type == typeof(DateTimeOffset) ? new DateTimeOffset((DateTime)value)
             : Convert.ChangeType(value, _type, CultureInfo.InvariantCulture);
     }
 

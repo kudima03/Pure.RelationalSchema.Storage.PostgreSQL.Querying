@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Enum results are read from the number of their underlying type, which the translator projects them as (`moment.DayOfWeek`, a number converted to an enum, a constant or conditional enum), nullable ones as `null` where the value is NULL: alone, in tuples and records, as grouping keys, as `Max`/`Min` and as the value of an element operator. They threw `NotSupportedException` as a result that cannot be read.
+- `byte[]` results (`Encoding.UTF8.GetBytes(text)`) are read; they threw `NotSupportedException` as well.
+- `DateTimeOffset` results are read: a `timestamptz` as its instant at the UTC offset (PostgreSQL keeps no offset), a `timestamp` as a local time, as .NET converts a `DateTime` of no kind. Such a query ran its statement and then threw `NotSupportedException` for the width of the result.
+
+### Changed
+
+- Updated the `Linq.Expressions.Translation.PostgreSql` dependency from 0.1.0-preview.0.11.0 to 0.1.0-preview.0.11.2. Translated members now give the value .NET gives, or fail where it throws:
+  - the arithmetic, complement and shifts of a `uint` or `ulong` cell wrap at its bits, `ulong / n` drops the fraction, and the bitwise operators of a `ulong` run (they failed in PostgreSQL);
+  - `Math.Min`/`Math.Max` return NaN for NaN and tell the two zeros apart, and `Math.Clamp` between inverted bounds fails the statement;
+  - `Equals` of values of different types is false, and a `Guid.NewGuid()` projected once is one value for all its readers;
+  - `(decimal)double` is the exact value under .NET 11 (its trailing zeros are trimmed);
+  - `Trim(null)` trims white space, `Replace(text, null)` removes the text, `Encoding.UTF8.GetBytes(text).Length` is the count of bytes, and a malformed format of `string.Format` throws `FormatException`;
+  - `IndexOf` and `LastIndexOf` with `StringComparison.Ordinal` are translated;
+  - a parse fails the statement on the spellings PostgreSQL reads and .NET does not (`0x1A`, `1_000`, `1e3` as a `decimal`, `yes` as a `bool`), and `DateOnly.Parse`/`DateTime.Parse` read dates written year first;
+  - `TimeSpan / TimeSpan` runs, `TotalMinutes` and `TimeSpan.FromTicks` are exact, and the parts of a `DateTimeOffset` computed from a cell are read at its offset;
+  - an aggregate of the rows a projection reads is a scalar subquery inside the lambda of a subquery or of another aggregate, a failing right operand of `&&` or `||` is not computed for a row that does not reach it, and an array constant of arrays of different lengths is refused.
+- The text of a `double` or `float` cell between the magnitudes where PostgreSQL and .NET switch to the exponent form is read through a `decimal` parsed with `NumberStyles.Float`: the plain parse it used reads no exponent in .NET, and the translator now fails such a parse as .NET does.
+
 ## [0.1.0-preview.0.12.1] - 2026-11-28
 
 ### Fixed
