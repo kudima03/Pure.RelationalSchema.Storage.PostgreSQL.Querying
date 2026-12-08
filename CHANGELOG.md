@@ -13,6 +13,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `byte[]` results (`Encoding.UTF8.GetBytes(text)`) are read; they threw `NotSupportedException` as well.
 - `DateTimeOffset` results are read: a `timestamptz` as its instant at the UTC offset (PostgreSQL keeps no offset), a `timestamp` as a local time, as .NET converts a `DateTime` of no kind. Such a query ran its statement and then threw `NotSupportedException` for the width of the result.
 
+### Changed
+
+- Updated the `Linq.Expressions.Translation.PostgreSql` dependency from 0.1.0-preview.0.11.0 to 0.1.0-preview.0.11.1, which writes an aggregate of the rows a projection reads as a scalar subquery inside the lambda of a subquery or of another aggregate (it was a window function PostgreSQL refuses there), does not compute a failing right operand of `&&` or `||` for a row that does not reach it, and refuses an array constant of arrays of different lengths.
+
 ## [0.1.0-preview.0.12.1] - 2026-11-28
 
 ### Fixed
