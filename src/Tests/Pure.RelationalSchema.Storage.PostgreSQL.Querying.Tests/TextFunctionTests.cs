@@ -8,7 +8,7 @@ using Xunit.Abstractions;
 
 namespace Pure.RelationalSchema.Storage.PostgreSQL.Querying.Tests;
 
-#pragma warning disable xUnit1004 // The skipped tests pin known defects.
+#pragma warning disable xUnit1004 // The skipped tests pin kept divergences.
 
 // The overloads called are the trees tested.
 #pragma warning disable CA1845, CA1847, CA1861, CA1865, CA1866, CA1870, CA2251
@@ -21,8 +21,8 @@ namespace Pure.RelationalSchema.Storage.PostgreSQL.Querying.Tests;
 /// <c>PostgreSqlCollation.C</c>, and the bytes of a text — over in-memory texts
 /// joined to a stored row and over the text of the cells of every column type: each
 /// returns in one statement what it returns over the enumerated rows, or is refused
-/// before any statement runs. The tests skipped with an issue pin defects of the
-/// translator.
+/// before any statement runs. The one test skipped pins a divergence the
+/// translator keeps by design.
 /// </summary>
 public sealed record TextFunctionTests : IClassFixture<ExecutionFixture>
 {
@@ -238,6 +238,21 @@ public sealed record TextFunctionTests : IClassFixture<ExecutionFixture>
         Comparison.AssertSameElements(db =>
             Rows.Texts(db, BasicSamples)
                 .Select(x => new ValueTuple<string, int>(x, x.LastIndexOf("")))
+        );
+    }
+
+    [Fact]
+    public void FindsTextsWithTheOrdinalComparison()
+    {
+        Comparison.AssertSameElements(db =>
+            Rows.Texts(db, BasicSamples)
+                .Select(x => new ValueTuple<string, int, int, int, int>(
+                    x,
+                    x.IndexOf("b", StringComparison.Ordinal),
+                    x.LastIndexOf("b", StringComparison.Ordinal),
+                    x.IndexOf("\u00AD", StringComparison.Ordinal),
+                    x.IndexOf("", StringComparison.Ordinal)
+                ))
         );
     }
 
@@ -578,9 +593,6 @@ public sealed record TextFunctionTests : IClassFixture<ExecutionFixture>
     public void RefusesSearchesWithAComparisonOrACount()
     {
         Enumeration.AssertNotSupported(db =>
-            Rows.Texts(db, Samples).Select(x => x.IndexOf("b", StringComparison.Ordinal))
-        );
-        Enumeration.AssertNotSupported(db =>
             Rows.Texts(db, Samples)
                 .Where(x => x.Length >= 3)
                 .Select(x => x.LastIndexOf('b', 2))
@@ -676,10 +688,7 @@ public sealed record TextFunctionTests : IClassFixture<ExecutionFixture>
         );
     }
 
-    [Fact(
-        Skip = "#121 (translator #167): Trim of a null array of characters is "
-            + "BTRIM(text, NULL), which is NULL."
-    )]
+    [Fact]
     public void TrimsWhiteSpaceForANullArrayOfCharacters()
     {
         Comparison.AssertSameElements(db =>
@@ -692,10 +701,7 @@ public sealed record TextFunctionTests : IClassFixture<ExecutionFixture>
         );
     }
 
-    [Fact(
-        Skip = "#121 (translator #167): Replace by a null text is REPLACE(text, "
-            + "'a', NULL), which is NULL."
-    )]
+    [Fact]
     public void RemovesTheTextsReplacedByNull()
     {
         Comparison.AssertSameElements(db =>
@@ -704,10 +710,7 @@ public sealed record TextFunctionTests : IClassFixture<ExecutionFixture>
         );
     }
 
-    [Fact(
-        Skip = "#121 (translator #167): the Length of the bytes of a text is "
-            + "CARDINALITY of a bytea, a function PostgreSQL has not (42883)."
-    )]
+    [Fact]
     public void CountsTheBytesOfATextInUtf8()
     {
         Comparison.AssertSameElements(db =>
@@ -719,12 +722,7 @@ public sealed record TextFunctionTests : IClassFixture<ExecutionFixture>
         );
     }
 
-    [Theory(
-        Skip = "#121 (translator #167): a format with a brace that opens or "
-            + "closes no item is translated, and an item past the arguments or left "
-            + "open fails with ArgumentOutOfRangeException, where string.Format "
-            + "throws FormatException."
-    )]
+    [Theory]
     [InlineData("{0}}")]
     [InlineData("}{0}")]
     [InlineData("{1}")]
@@ -737,9 +735,9 @@ public sealed record TextFunctionTests : IClassFixture<ExecutionFixture>
     }
 
     [Fact(
-        Skip = "#121 (translator #167): IndexOf, StartsWith and EndsWith of a text "
-            + "without a comparison search by the current culture, which finds a "
-            + "soft hyphen everywhere; STRPOS and LIKE compare the characters."
+        Skip = "The translator searches a text by its code points; without a "
+            + "StringComparison .NET searches by the current culture, which finds a "
+            + "soft hyphen everywhere."
     )]
     public void SearchesByTheCultureWithoutAComparison()
     {
@@ -754,10 +752,7 @@ public sealed record TextFunctionTests : IClassFixture<ExecutionFixture>
         );
     }
 
-    [Theory(
-        Skip = "#121 (translator #167): a parse is a cast, which reads the "
-            + "spellings of PostgreSQL's input syntax that .NET rejects."
-    )]
+    [Theory]
     [InlineData("0x1A")]
     [InlineData("0b11")]
     [InlineData("0o17")]
@@ -769,10 +764,7 @@ public sealed record TextFunctionTests : IClassFixture<ExecutionFixture>
         );
     }
 
-    [Theory(
-        Skip = "#121 (translator #167): a parse is a cast, which reads the "
-            + "spellings of PostgreSQL's input syntax that .NET rejects."
-    )]
+    [Theory]
     [InlineData("t")]
     [InlineData("yes")]
     [InlineData("on")]
@@ -784,10 +776,7 @@ public sealed record TextFunctionTests : IClassFixture<ExecutionFixture>
         );
     }
 
-    [Theory(
-        Skip = "#121 (translator #167): a parse is a cast, which reads the "
-            + "spellings of PostgreSQL's input syntax that .NET rejects."
-    )]
+    [Theory]
     [InlineData("1e3")]
     [InlineData("0x1A")]
     [InlineData("1_000")]
@@ -798,11 +787,7 @@ public sealed record TextFunctionTests : IClassFixture<ExecutionFixture>
         );
     }
 
-    [Theory(
-        Skip = "#121 (translator #167): a date is read with the pattern "
-            + "MM/DD/YYYY alone, which fails on the ISO 8601 dates the invariant "
-            + "culture parses as well."
-    )]
+    [Theory]
     [InlineData("2024-02-29")]
     [InlineData("1999-12-31")]
     public void ParsesDatesWrittenInIso8601(string text)

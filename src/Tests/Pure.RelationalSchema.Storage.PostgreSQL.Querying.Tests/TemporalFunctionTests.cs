@@ -2,7 +2,7 @@ using Xunit.Abstractions;
 
 namespace Pure.RelationalSchema.Storage.PostgreSQL.Querying.Tests;
 
-#pragma warning disable xUnit1004 // The skipped tests pin known defects.
+#pragma warning disable xUnit1004 // The skipped tests pin kept divergences.
 
 /// <summary>
 /// The members of dates, times and durations no other test reads — additions of
@@ -11,8 +11,8 @@ namespace Pure.RelationalSchema.Storage.PostgreSQL.Querying.Tests;
 /// down to the microsecond, the arithmetic of a <see cref="TimeOnly"/> around
 /// midnight, and the current instant — over the typed cells of stored rows: each
 /// returns in one statement what it returns over the enumerated rows, or is refused
-/// before any statement runs. The tests skipped with an issue pin defects of the
-/// translator.
+/// before any statement runs. The one test skipped pins a divergence the
+/// translator keeps by design.
 /// </summary>
 public sealed record TemporalFunctionTests : IClassFixture<ExecutionFixture>
 {
@@ -590,11 +590,7 @@ public sealed record TemporalFunctionTests : IClassFixture<ExecutionFixture>
         );
     }
 
-    [Fact(
-        Skip = "#121 (translator #167): a duration divided by a duration is "
-            + "written as interval / interval, an operator PostgreSQL has not "
-            + "(42883)."
-    )]
+    [Fact]
     public void DividesADurationByADuration()
     {
         DateTime origin = Origin;
@@ -608,11 +604,7 @@ public sealed record TemporalFunctionTests : IClassFixture<ExecutionFixture>
         );
     }
 
-    [Fact(
-        Skip = "#121 (translator #167): TotalMinutes divides the exact seconds "
-            + "in numeric and rounds once, where .NET divides the ticks as a "
-            + "double: the last digit of a long duration differs."
-    )]
+    [Fact]
     public void TakesTheTotalMinutesOfALongDuration()
     {
         DateTime origin = Origin;
@@ -626,11 +618,7 @@ public sealed record TemporalFunctionTests : IClassFixture<ExecutionFixture>
         );
     }
 
-    [Fact(
-        Skip = "#121 (translator #167): TimeSpan.FromTicks multiplies an "
-            + "interval by a double, which is inexact above 2^53 microseconds: the "
-            + "duration of the largest tick counts is read with the other sign."
-    )]
+    [Fact]
     public void BuildsDurationsFromTheLargestTickCounts()
     {
         Comparison.AssertSameElements(db =>
@@ -643,11 +631,7 @@ public sealed record TemporalFunctionTests : IClassFixture<ExecutionFixture>
         );
     }
 
-    [Fact(
-        Skip = "#121 (translator #167): the parts of a DateTimeOffset computed "
-            + "from a cell are extracted from a timestamptz, in the TimeZone of "
-            + "the session, where .NET reads them at the offset of the value."
-    )]
+    [Fact]
     public void TakesThePartsOfADateTimeOffsetAtItsOffset()
     {
         DateTimeOffset shifted = new DateTimeOffset(
@@ -671,9 +655,9 @@ public sealed record TemporalFunctionTests : IClassFixture<ExecutionFixture>
     }
 
     [Fact(
-        Skip = "#121 (translator #167): DateTime.Now is LOCALTIMESTAMP, the time "
-            + "in the TimeZone of the session, read without a kind, where .NET gives "
-            + "the local time of the client with the kind Local."
+        Skip = "DateTime.Now is LOCALTIMESTAMP, the local time of the TimeZone of "
+            + "the session, read without a kind; .NET gives the local time of the "
+            + "client with the kind Local."
     )]
     public void ReadsTheLocalTimeOfTheClient()
     {

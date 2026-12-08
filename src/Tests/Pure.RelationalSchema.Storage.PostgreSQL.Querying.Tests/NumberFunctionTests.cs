@@ -3,7 +3,7 @@ using Xunit.Abstractions;
 
 namespace Pure.RelationalSchema.Storage.PostgreSQL.Querying.Tests;
 
-#pragma warning disable xUnit1004 // The skipped tests pin known defects.
+#pragma warning disable xUnit1004 // The skipped tests pin kept divergences.
 
 // The overloads called are the trees tested.
 #pragma warning disable CA1309
@@ -16,8 +16,8 @@ namespace Pure.RelationalSchema.Storage.PostgreSQL.Querying.Tests;
 /// conversions between number types, <c>GetValueOrDefault</c>, <c>Equals</c>,
 /// <c>Enum.HasFlag</c> and <c>Guid.NewGuid</c> — over the typed cells of stored
 /// rows: each returns in one statement what it returns over the enumerated rows,
-/// fails where .NET fails, or is refused before any statement runs. The tests
-/// skipped with an issue pin defects of the translator.
+/// fails where .NET fails, or is refused before any statement runs. The one test
+/// skipped pins a divergence the translator keeps by design.
 /// </summary>
 public sealed record NumberFunctionTests : IClassFixture<ExecutionFixture>
 {
@@ -776,10 +776,7 @@ public sealed record NumberFunctionTests : IClassFixture<ExecutionFixture>
         );
     }
 
-    [Fact(
-        Skip = "#121 (translator #167): the arithmetic of a uint is computed in "
-            + "a bigint, which does not wrap at 32 bits."
-    )]
+    [Fact]
     public void WrapsTheArithmeticOfUnsignedIntegers()
     {
         Comparison.AssertSameElements(db =>
@@ -793,11 +790,7 @@ public sealed record NumberFunctionTests : IClassFixture<ExecutionFixture>
         );
     }
 
-    [Fact(
-        Skip = "#121 (translator #167): the arithmetic of a uint is computed in "
-            + "a bigint, which does not wrap at 32 bits, so a filter keeps other "
-            + "rows."
-    )]
+    [Fact]
     public void FiltersByTheWrappedArithmeticOfUnsignedIntegers()
     {
         Comparison.AssertSameElements(db =>
@@ -808,10 +801,7 @@ public sealed record NumberFunctionTests : IClassFixture<ExecutionFixture>
         );
     }
 
-    [Fact(
-        Skip = "#121 (translator #167): the complement and the left shift of a "
-            + "uint are computed in a bigint, which keeps the bits above the 32nd."
-    )]
+    [Fact]
     public void ComplementsAndShiftsUnsignedIntegersIn32Bits()
     {
         Comparison.AssertSameElements(db =>
@@ -825,10 +815,7 @@ public sealed record NumberFunctionTests : IClassFixture<ExecutionFixture>
         );
     }
 
-    [Fact(
-        Skip = "#121 (translator #167): the arithmetic of a ulong is computed in "
-            + "a numeric, which does not wrap at 64 bits."
-    )]
+    [Fact]
     public void WrapsTheArithmeticOfUnsignedLongs()
     {
         Comparison.AssertSameElements(db =>
@@ -841,10 +828,7 @@ public sealed record NumberFunctionTests : IClassFixture<ExecutionFixture>
         );
     }
 
-    [Fact(
-        Skip = "#121 (translator #167): the division of a ulong is the division "
-            + "of a numeric, which keeps the fraction: 7 / 2 is 3.5."
-    )]
+    [Fact]
     public void DividesUnsignedLongsWithoutAFraction()
     {
         Comparison.AssertSameElements(db =>
@@ -856,10 +840,7 @@ public sealed record NumberFunctionTests : IClassFixture<ExecutionFixture>
         );
     }
 
-    [Fact(
-        Skip = "#121 (translator #167): the bitwise operators and the shifts of "
-            + "a ulong are written for a numeric, which has none (42883)."
-    )]
+    [Fact]
     public void CombinesTheBitsOfUnsignedLongs()
     {
         Comparison.AssertSameElements(db =>
@@ -882,10 +863,7 @@ public sealed record NumberFunctionTests : IClassFixture<ExecutionFixture>
         );
     }
 
-    [Fact(
-        Skip = "#121 (translator #167): Math.Min of a number and NaN is LEAST, "
-            + "which orders NaN above every number and returns the number."
-    )]
+    [Fact]
     public void TakesNaNAsTheSmallerOfANumberAndNaN()
     {
         Comparison.AssertSameElements(db =>
@@ -898,11 +876,7 @@ public sealed record NumberFunctionTests : IClassFixture<ExecutionFixture>
         );
     }
 
-    [Fact(
-        Skip = "#121 (translator #167): GREATEST and LEAST take the zeros of "
-            + "either sign for equal and return the first, where Math.Max returns "
-            + "the positive and Math.Min the negative one."
-    )]
+    [Fact]
     public void TakesThePositiveZeroAsTheLargerOfTheZeros()
     {
         Comparison.AssertSameElements(db =>
@@ -915,11 +889,7 @@ public sealed record NumberFunctionTests : IClassFixture<ExecutionFixture>
         );
     }
 
-    [Fact(
-        Skip = "#121 (translator #167): Equals of values of different types is "
-            + "written as =, which is true for equal numbers and fails for a number "
-            + "and a boolean (42883), where Equals is false."
-    )]
+    [Fact]
     public void ComparesValuesOfDifferentTypesAsUnequal()
     {
         Comparison.AssertSameElements(db =>
@@ -936,10 +906,7 @@ public sealed record NumberFunctionTests : IClassFixture<ExecutionFixture>
         );
     }
 
-    [Fact(
-        Skip = "#121 (translator #167): a Guid.NewGuid() projected once and read "
-            + "twice is written twice, GEN_RANDOM_UUID() = GEN_RANDOM_UUID()."
-    )]
+    [Fact]
     public void ReadsACreatedGuidTwiceAsTheSameGuid()
     {
         Comparison.AssertSameElements(db =>
@@ -951,11 +918,7 @@ public sealed record NumberFunctionTests : IClassFixture<ExecutionFixture>
         );
     }
 
-    [Fact(
-        Skip = "#121 (translator #167): Math.Clamp between bounds that are "
-            + "inverted is LEAST(GREATEST(...)), which returns the upper bound "
-            + "where Math.Clamp throws ArgumentException."
-    )]
+    [Fact]
     public void FailsOnAClampBetweenInvertedBounds()
     {
         Enumeration.AssertFails<ArgumentException, PostgresException>(db =>
@@ -963,20 +926,51 @@ public sealed record NumberFunctionTests : IClassFixture<ExecutionFixture>
         );
     }
 
+    [Fact]
+    public void ConvertsDoublesToDecimalsOfTheSameValue()
+    {
+        using RecordingConnection connection = new RecordingConnection(
+            _fixture.Connection
+        );
+
+        Assert.Equal(
+            ExactDecimals(ExecutionTables.Enumerated(_fixture)),
+            ExactDecimals(ExecutionTables.Stored(_fixture, connection))
+        );
+        _ = Assert.Single(connection.Statements);
+    }
+
     [Fact(
-        Skip = "#121 (translator #167): a double converted to a decimal is cast "
-            + "to numeric from its 15 significant digits, where .NET 11 converts "
-            + "the exact value of the double."
+        Skip = "A double converted to a decimal keeps the zeros at the end of its "
+            + "28 places in .NET 11; the translator trims them."
     )]
-    public void ConvertsDoublesToDecimalsAsDotNetDoes()
+    public void ConvertsDoublesToDecimalsOfTheSameScale()
     {
         Comparison.AssertSameElements(db =>
             Rows.PresentExtras(db)
+                .Select(x => new ValueTuple<string, decimal>(
+                    x.Id,
+                    (decimal)(x.Measure / 3)
+                ))
+        );
+    }
+
+    /// <summary>
+    /// The decimals the doubles of the rows convert to, compared by their value,
+    /// whatever their scale.
+    /// </summary>
+    private ValueTuple<string, decimal, decimal>[] ExactDecimals(ExecutionTables db)
+    {
+        return
+        [
+            .. Rows.PresentExtras(db)
                 .Select(x => new ValueTuple<string, decimal, decimal>(
                     x.Id,
                     (decimal)x.Measure,
                     (decimal)(x.Measure / 3)
                 ))
-        );
+                .AsEnumerable()
+                .OrderBy(x => x.Item1, StringComparer.Ordinal),
+        ];
     }
 }
