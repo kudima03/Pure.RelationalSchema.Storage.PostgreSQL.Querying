@@ -31,8 +31,10 @@ internal sealed record ResultReader : IResultReader
         typeof(decimal),
         typeof(char),
         typeof(string),
+        typeof(byte[]),
         typeof(Guid),
         typeof(DateTime),
+        typeof(DateTimeOffset),
         typeof(DateOnly),
         typeof(TimeOnly),
         typeof(TimeSpan),
@@ -62,7 +64,8 @@ internal sealed record ResultReader : IResultReader
                 ? new RowReader(row.Table, row.IsOptional)
                 : null;
         }
-        if (Scalars.Contains(Nullable.GetUnderlyingType(type) ?? type))
+        Type scalar = Nullable.GetUnderlyingType(type) ?? type;
+        if (Scalars.Contains(scalar) || scalar.IsEnum)
         {
             return new ScalarReader(type);
         }

@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Enum results are read from the number of their underlying type, which the translator projects them as (`moment.DayOfWeek`, a number converted to an enum, a constant or conditional enum), nullable ones as `null` where the value is NULL: alone, in tuples and records, as grouping keys, as `Max`/`Min` and as the value of an element operator. They threw `NotSupportedException` as a result that cannot be read.
+- `byte[]` results (`Encoding.UTF8.GetBytes(text)`) are read; they threw `NotSupportedException` as well.
+- `DateTimeOffset` results are read: a `timestamptz` as its instant at the UTC offset (PostgreSQL keeps no offset), a `timestamp` as a local time, as .NET converts a `DateTime` of no kind. Such a query ran its statement and then threw `NotSupportedException` for the width of the result.
+
 ## [0.1.0-preview.0.12.1] - 2026-11-28
 
 ### Fixed
