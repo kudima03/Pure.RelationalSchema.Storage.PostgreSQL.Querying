@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.0-preview.0.13.1] - 2026-12-09
+
 ### Fixed
 
 - Enum results are read from the number of their underlying type, which the translator projects them as (`moment.DayOfWeek`, a number converted to an enum, a constant or conditional enum), nullable ones as `null` where the value is NULL: alone, in tuples and records, as grouping keys, as `Max`/`Min` and as the value of an element operator. They threw `NotSupportedException` as a result that cannot be read.
@@ -26,6 +28,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - `TimeSpan / TimeSpan` runs, `TotalMinutes` and `TimeSpan.FromTicks` are exact, and the parts of a `DateTimeOffset` computed from a cell are read at its offset;
   - an aggregate of the rows a projection reads is a scalar subquery inside the lambda of a subquery or of another aggregate, a failing right operand of `&&` or `||` is not computed for a row that does not reach it, and an array constant of arrays of different lengths is refused.
 - The text of a `double` or `float` cell between the magnitudes where PostgreSQL and .NET switch to the exponent form is read through a `decimal` parsed with `NumberStyles.Float`: the plain parse it used reads no exponent in .NET, and the translator now fails such a parse as .NET does.
+
+## [0.1.0-preview.0.13.0] - 2026-11-29
+
+### Changed
+
+- Updated the `Linq.Expressions.Translation.PostgreSql` dependency from 0.1.0-preview.0.10.2 to 0.1.0-preview.0.11.0, which writes a `decimal` quotient once, so nested quotients no longer double the statement at every level, rounds sums, differences and products of a `decimal` quotient to the places of a `System.Decimal`, so they can be read again, and adds `PostgreSqlCollation.C`, a comparer written as `COLLATE "C"` for the order of code points.
 
 ## [0.1.0-preview.0.12.1] - 2026-11-28
 
