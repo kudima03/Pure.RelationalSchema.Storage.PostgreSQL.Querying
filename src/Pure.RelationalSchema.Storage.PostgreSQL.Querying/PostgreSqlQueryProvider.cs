@@ -65,6 +65,25 @@ internal sealed record PostgreSqlQueryProvider : IQueryProvider
             : Translated(query).Values().Cast<T>();
     }
 
+    /// <summary>
+    /// The elements of a sequence query, read asynchronously: the rows of a table as
+    /// <see cref="PostgreSqlStoredTableDataSet"/> reads them, otherwise the values of
+    /// the statement the query is translated to, which is translated now, so that a
+    /// query that cannot be translated throws before any statement runs.
+    /// </summary>
+    /// <exception cref="NotSupportedException">
+    /// The query cannot be translated to SQL.
+    /// </exception>
+    public static IAsyncEnumerable<T> EnumerateAsync<T>(Expression expression)
+    {
+        Expression query = Inlined(expression);
+        return new AsyncValues<T>(
+            query is ConstantExpression { Value: PostgreSqlStoredTableDataSet table }
+                ? table
+                : Translated(query).Statement()
+        );
+    }
+
     private static Expression Inlined(Expression expression)
     {
         return new CapturedQueries().Visit(expression)!;

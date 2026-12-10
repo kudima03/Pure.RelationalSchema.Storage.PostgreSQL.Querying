@@ -1,5 +1,3 @@
-using System.Collections.ObjectModel;
-using System.Data;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq.Expressions;
 using Linq.Expressions.Translation.PostgreSql;
@@ -116,6 +114,21 @@ internal sealed record TranslatedQuery
     /// </exception>
     public IReadOnlyList<object?> Values()
     {
+        return Statement().Values();
+    }
+
+    /// <summary>
+    /// The statement the operator is translated to, whose rows are read as the values
+    /// of the result. Nothing runs until it is read.
+    /// </summary>
+    /// <exception cref="NotSupportedException">
+    /// The operator reads no stored table, reads sources other than stored tables and
+    /// in-memory sequences, reads tables of more than one connection, combines rows
+    /// of different tables, its result cannot be read, or the translator cannot turn
+    /// it into SQL.
+    /// </exception>
+    public TranslatedStatement Statement()
+    {
         IReadOnlyList<IQueryable> roots = new QueryRoots().In(_call);
         PostgreSqlStoredTableDataSet[] tables =
         [
@@ -148,7 +161,7 @@ internal sealed record TranslatedQuery
                 $"The query operator {Name} returns {ElementType}, which cannot be read "
                     + "from a SQL result."
             )
-            : Values(tables[0].Connection, Sql(tables), reader);
+            : new TranslatedStatement(tables[0].Connection, Sql(tables), reader, Name);
     }
 
     [UnconditionalSuppressMessage(
@@ -179,29 +192,5 @@ internal sealed record TranslatedQuery
                 exception
             );
         }
-    }
-
-    private IReadOnlyList<object?> Values(
-        IDbConnection connection,
-        string sql,
-        ResultReader reader
-    )
-    {
-        using IDbCommand command = connection.CreateCommand();
-        command.CommandText = sql;
-        using IDataReader result = command.ExecuteReader();
-        if (result.FieldCount != reader.Width)
-        {
-            throw new NotSupportedException(
-                $"The SQL of the query operator {Name} returns {result.FieldCount} "
-                    + $"columns where {reader.Width} are expected."
-            );
-        }
-        Collection<object?> values = [];
-        while (result.Read())
-        {
-            values.Add(reader.Read(result, 0));
-        }
-        return values;
     }
 }

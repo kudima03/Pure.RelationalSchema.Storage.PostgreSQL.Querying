@@ -83,6 +83,14 @@ internal static class TestSchema
     }
 
     /// <summary>
+    /// The name of the table in its schema, quoted as SQL reads it.
+    /// </summary>
+    public static string Name(ISchema schema, ITable table)
+    {
+        return $"{Quote(new SchemaHash(schema))}.{Quote(new TableHash(table))}";
+    }
+
+    /// <summary>
     /// Inserts a row of default values, the only row a table without columns holds.
     /// </summary>
     public static void InsertDefaults(
@@ -94,8 +102,7 @@ internal static class TestSchema
         using IDbCommand command = connection.CreateCommand();
 
         command.CommandText =
-            $"INSERT INTO {Quote(new SchemaHash(schema))}.{Quote(new TableHash(table))} "
-            + "DEFAULT VALUES;";
+            $"INSERT INTO {Name(schema, table)} DEFAULT VALUES;";
 
         _ = command.ExecuteNonQuery();
     }
