@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.0-preview.0.13.2] - 2026-12-10
+
+### Added
+
+- Queries the provider creates can be enumerated asynchronously (`IAsyncEnumerable<T>`, e.g. `await foreach`): a translated statement runs with `DbCommand.ExecuteReaderAsync` and reads its rows with `ReadAsync` when the tables' connection is a `DbConnection` (otherwise as the synchronous enumeration runs it), and the enumeration's cancellation token cancels it. A query that cannot be translated still throws `NotSupportedException` before any statement runs, and every value is read before the first is returned, so the connection is free for the queries run while the values are enumerated.
+
 ## [0.1.0-preview.0.13.1] - 2026-12-09
 
 ### Fixed
