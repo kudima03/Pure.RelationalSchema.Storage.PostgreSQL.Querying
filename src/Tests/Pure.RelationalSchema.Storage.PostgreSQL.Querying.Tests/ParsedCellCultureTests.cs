@@ -54,7 +54,7 @@ public sealed record ParsedCellCultureTests
 
     private ExecutionComparison Enumeration => new ExecutionComparison(_fixture);
 
-    [Fact(Skip = "#130: a double cell parsed with NumberStyles.Integer returns its value, where the parse of 0.1 throws FormatException in memory.")]
+    [Fact]
     public void GivesNoValueForDoubleCellsParsedWithIntegerStyles()
     {
         AssertNoReadings<FormatException>(rows =>
@@ -68,7 +68,7 @@ public sealed record ParsedCellCultureTests
         );
     }
 
-    [Fact(Skip = "#130: a double cell parsed with NumberStyles.Number returns its value, where the parse of 1E+20 throws FormatException in memory.")]
+    [Fact]
     public void GivesNoValueForDoubleCellsParsedWithNumberStyles()
     {
         AssertNoReadings<FormatException>(rows =>
@@ -82,7 +82,7 @@ public sealed record ParsedCellCultureTests
         );
     }
 
-    [Fact(Skip = "#130: a filter on a double cell parsed without AllowExponent returns rows, where the parse of 1E+20 throws FormatException in memory.")]
+    [Fact]
     public void GivesNoRowsFilteredByDoubleCellsParsedWithoutAnExponent()
     {
         AssertNoReadings<FormatException>(rows =>
@@ -97,7 +97,7 @@ public sealed record ParsedCellCultureTests
         );
     }
 
-    [Fact(Skip = "#130: a double cell parsed without AllowDecimalPoint, guarded by string.IsNullOrEmpty, returns its value, where the parse of 0.1 throws FormatException in memory.")]
+    [Fact]
     public void GivesNoValueForGuardedDoubleCellsParsedWithoutADecimalPoint()
     {
         AssertNoReadings<FormatException>(rows =>
@@ -145,7 +145,7 @@ public sealed record ParsedCellCultureTests
         );
     }
 
-    [Fact(Skip = "#135: a cell parsed with NumberStyles holding an undefined flag is read as the column, where the parse throws ArgumentException in memory.")]
+    [Fact]
     public void GivesNoValueForCellsParsedWithUndefinedNumberStyles()
     {
         AssertNoElements<ArgumentException>(db =>
@@ -160,7 +160,7 @@ public sealed record ParsedCellCultureTests
         );
     }
 
-    [Fact(Skip = "#135: a guarded (long?)short.Parse(text) of an int cell is read as the column converted to long, returning -2147483648 where the parse throws OverflowException in memory.")]
+    [Fact]
     public void GivesNoValueForGuardedIntCellsParsedAsShortsAndWidened()
     {
         AssertNoElements<OverflowException>(db =>
@@ -176,7 +176,7 @@ public sealed record ParsedCellCultureTests
         );
     }
 
-    [Fact(Skip = "#135: a guarded (double?)int.Parse(text) of a double cell is read as the double column, returning 0.1 where the parse throws FormatException in memory.")]
+    [Fact]
     public void GivesNoValueForGuardedDoubleCellsParsedAsIntsAndWidened()
     {
         AssertNoElements<FormatException>(db =>
@@ -192,7 +192,7 @@ public sealed record ParsedCellCultureTests
         );
     }
 
-    [Fact(Skip = "#135: DateTime.Parse with DateTimeStyles.RoundtripKind | AdjustToUniversal is read as the column, where the parse throws ArgumentException for the invalid combination in memory.")]
+    [Fact]
     public void GivesNoValueForDateTimeCellsParsedWithInvalidStyles()
     {
         AssertNoElements<ArgumentException>(db =>
@@ -207,7 +207,7 @@ public sealed record ParsedCellCultureTests
         );
     }
 
-    [Fact(Skip = "#135: DateOnly.Parse with DateTimeStyles.RoundtripKind is read as the column, where DateOnly.Parse throws ArgumentException for any style but white space in memory.")]
+    [Fact]
     public void GivesNoValueForDateCellsParsedWithStylesOfDateTimes()
     {
         AssertNoElements<ArgumentException>(db =>
@@ -222,7 +222,7 @@ public sealed record ParsedCellCultureTests
         );
     }
 
-    [Fact(Skip = "#131: under de-DE double.Parse(text) of a double cell is read as the column, 0.1, where the parse with the current culture gives 1 in memory.")]
+    [Fact]
     public void ParsesDoubleCellsWithTheCurrentCulture()
     {
         InCulture(
@@ -234,7 +234,7 @@ public sealed record ParsedCellCultureTests
         );
     }
 
-    [Fact(Skip = "#131: under de-DE a guarded double.Parse(text) of a double cell is read as the column, 0.1, where the parse with the current culture gives 1 in memory.")]
+    [Fact]
     public void ParsesGuardedDoubleCellsWithTheCurrentCulture()
     {
         InCulture(
@@ -250,7 +250,7 @@ public sealed record ParsedCellCultureTests
         );
     }
 
-    [Fact(Skip = "#131: under de-DE DateTime.Parse(text) of a datetime cell is read as the column, February 3, where the parse with the current culture reads the day first, March 2.")]
+    [Fact]
     public void ParsesDateTimeCellsWithTheCurrentCulture()
     {
         InCulture(
@@ -266,7 +266,7 @@ public sealed record ParsedCellCultureTests
         );
     }
 
-    [Fact(Skip = "#131: under de-DE a filter on the month of DateTime.Parse(text) of a datetime cell keeps a row the parse with the current culture drops in memory.")]
+    [Fact]
     public void FiltersByDateTimeCellsParsedWithTheCurrentCulture()
     {
         InCulture(
@@ -283,7 +283,7 @@ public sealed record ParsedCellCultureTests
         );
     }
 
-    [Fact(Skip = "#131: under th-TH DateTime.Parse(text) of a datetime cell is read as the column, the year 2000, where the parse with the Buddhist calendar of the current culture gives the year 1457 in memory.")]
+    [Fact]
     public void ParsesDateTimeCellsWithTheCalendarOfTheCurrentCulture()
     {
         InCulture(
@@ -296,7 +296,7 @@ public sealed record ParsedCellCultureTests
         );
     }
 
-    [Fact(Skip = "#131: under a culture whose negative sign is ~, int.Parse(text, NumberStyles.AllowLeadingSign) of an int cell is read as the column, where the parse throws FormatException for -1 in memory.")]
+    [Fact]
     public void ParsesIntCellsWithTheNegativeSignOfTheCurrentCulture()
     {
         InCulture(
