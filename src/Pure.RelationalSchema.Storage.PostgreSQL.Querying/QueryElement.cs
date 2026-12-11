@@ -155,11 +155,18 @@ internal sealed record QueryElement
     /// </summary>
     public static Expression? Resolved(Expression? element)
     {
+        if (
+            element is UnaryExpression { NodeType: ExpressionType.Convert } conversion
+            && conversion.Type == conversion.Operand.Type
+        )
+        {
+            return Resolved(conversion.Operand);
+        }
         if (element is not MemberExpression { Expression: not null } member)
         {
             return element;
         }
-        Expression? bound = Resolved(member.Expression) switch
+        Expression? bound = Built(Resolved(member.Expression)) switch
         {
             SequenceElement sequence
                 when member.Member.Name == nameof(IGrouping<,>.Key) => sequence.Key,
@@ -171,6 +178,14 @@ internal sealed record QueryElement
             _ => null,
         };
         return bound is null ? element : Resolved(bound);
+    }
+
+    /// <summary>
+    /// The object an element builds, also where it may be missing.
+    /// </summary>
+    public static Expression? Built(Expression? element)
+    {
+        return element is OptionalElement optional ? optional.Element : element;
     }
 
     /// <summary>
@@ -224,8 +239,8 @@ internal sealed record QueryElement
 
     private static bool HaveOneShape(Expression? first, Expression? second)
     {
-        Expression? left = Resolved(first);
-        Expression? right = Resolved(second);
+        Expression? left = Built(Resolved(first));
+        Expression? right = Built(Resolved(second));
         if (
             left is ConstantExpression { Value: ElementRow }
             || right is ConstantExpression { Value: ElementRow }
@@ -329,16 +344,60 @@ internal sealed record QueryElement
         Expression? right = Resolved(second);
         return (left, right) switch
         {
+            (OptionalElement, _) or (_, OptionalElement) => Missing(
+                Combined(Built(left), Built(right))
+            ),
             (
                 ConstantExpression { Value: ElementRow { IsOptional: false } },
                 ConstantExpression { Value: ElementRow { IsOptional: true } }
             ) => right,
-            (NewExpression one, NewExpression other)
-                when one.Arguments.Count == other.Arguments.Count => one.Update(
-                one.Arguments.Zip(other.Arguments, (x, y) => Combined(x, y)!)
-            ),
+            (NewExpression one, NewExpression other) => Combined(one, other) ?? first,
+            (MemberInitExpression one, MemberInitExpression other) => Combined(
+                one,
+                other
+            ) ?? first,
             _ => first,
         };
+    }
+
+    private static OptionalElement? Missing(Expression? element)
+    {
+        return element is null ? null : new OptionalElement(element);
+    }
+
+    private static NewExpression? Combined(NewExpression first, NewExpression second)
+    {
+        return first.Arguments.Count == second.Arguments.Count
+            ? first.Update(
+                first.Arguments.Zip(second.Arguments, (x, y) => Combined(x, y)!)
+            )
+            : null;
+    }
+
+    private static MemberInitExpression? Combined(
+        MemberInitExpression first,
+        MemberInitExpression second
+    )
+    {
+        return Combined(first.NewExpression, second.NewExpression)
+            is NewExpression creation
+            ? first.Update(creation, first.Bindings.Select(x => Combined(x, second)))
+            : null;
+    }
+
+    /// <summary>
+    /// The assignment of an initializer combined with the assignment of the same
+    /// member in the initializer of the other side.
+    /// </summary>
+    private static MemberBinding Combined(MemberBinding binding, MemberInitExpression other)
+    {
+        return binding is MemberAssignment assignment
+            && other
+                .Bindings.OfType<MemberAssignment>()
+                .FirstOrDefault(x => x.Member == assignment.Member)
+                is MemberAssignment counterpart
+            ? assignment.Update(Combined(assignment.Expression, counterpart.Expression)!)
+            : binding;
     }
 
     /// <summary>
@@ -404,13 +463,35 @@ internal sealed record QueryElement
     }
 
     /// <summary>
-    /// The element of a <c>DefaultIfEmpty</c>: a row that may be missing.
+    /// The element of a <c>DefaultIfEmpty</c>: a row that may be missing, or a
+    /// constructed object that may be, with the rows and the objects it holds.
     /// </summary>
     private static Expression? Optional(Expression? element)
     {
-        return RowOf(element) is ElementRow row
-            ? Expression.Constant(new ElementRow(row.Table, true), typeof(IRow))
-            : element;
+        return Resolved(element) switch
+        {
+            ConstantExpression { Value: ElementRow row } => Expression.Constant(
+                new ElementRow(row.Table, true),
+                typeof(IRow)
+            ),
+            NewExpression creation => new OptionalElement(Optional(creation)),
+            MemberInitExpression initialization => new OptionalElement(
+                initialization.Update(
+                    Optional(initialization.NewExpression),
+                    initialization.Bindings.Select(x =>
+                        x is MemberAssignment assignment
+                            ? assignment.Update(Optional(assignment.Expression)!)
+                            : x
+                    )
+                )
+            ),
+            _ => element,
+        };
+    }
+
+    private static NewExpression Optional(NewExpression creation)
+    {
+        return creation.Update(creation.Arguments.Select(x => Optional(x)!));
     }
 
     /// <summary>

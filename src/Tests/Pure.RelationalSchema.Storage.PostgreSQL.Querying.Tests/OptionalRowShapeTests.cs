@@ -21,20 +21,6 @@ namespace Pure.RelationalSchema.Storage.PostgreSQL.Querying.Tests;
 /// </summary>
 public sealed record OptionalRowShapeTests : IClassFixture<ExecutionFixture>
 {
-    private const string InitializedStruct =
-        "#135: a value tuple built by its initializer alone, which has no "
-        + "constructor, is refused as a result that cannot be read, where an object "
-        + "built with an initializer is read.";
-
-    private const string MissingObject =
-        "#135: the object of a DefaultIfEmpty that has no row is built from the "
-        + "NULL columns, with a row of empty cells, where it is null in memory.";
-
-    private const string DefaultedTupleRow =
-        "#135: the row a value tuple holds is a row of empty cells in the "
-        + "default tuple of a DefaultIfEmpty that has no row, where it is null in "
-        + "memory.";
-
     private const string CellOfMissingRow =
         "The text of a cell of a missing row is empty text, where reading the null "
         + "row throws NullReferenceException in memory.";
@@ -119,7 +105,7 @@ public sealed record OptionalRowShapeTests : IClassFixture<ExecutionFixture>
         );
     }
 
-    [Fact(Skip = InitializedStruct)]
+    [Fact]
     public void HoldsTheMissingRowInAValueTupleBuiltByItsInitializerOnly()
     {
         Comparison.AssertSameElements(db =>
@@ -858,7 +844,7 @@ public sealed record OptionalRowShapeTests : IClassFixture<ExecutionFixture>
         );
     }
 
-    [Fact(Skip = MissingObject)]
+    [Fact]
     public void LeftJoinsToProjectedObjectsHoldingRows()
     {
         Comparison.AssertSameElements(db =>
@@ -1044,7 +1030,7 @@ public sealed record OptionalRowShapeTests : IClassFixture<ExecutionFixture>
         );
     }
 
-    [Fact(Skip = DefaultedTupleRow)]
+    [Fact]
     public void DefaultsTheValueTupleOfTextAndARowOfNoRows()
     {
         Comparison.AssertSameElements(db =>
@@ -1057,7 +1043,7 @@ public sealed record OptionalRowShapeTests : IClassFixture<ExecutionFixture>
         );
     }
 
-    [Fact(Skip = MissingObject)]
+    [Fact]
     public void DefaultsTheObjectOfNoRows()
     {
         Comparison.AssertSameElements(db =>
@@ -1067,7 +1053,7 @@ public sealed record OptionalRowShapeTests : IClassFixture<ExecutionFixture>
         );
     }
 
-    [Fact(Skip = MissingObject)]
+    [Fact]
     public void DefaultsTheRecordOfNoRows()
     {
         Comparison.AssertSameElements(db =>

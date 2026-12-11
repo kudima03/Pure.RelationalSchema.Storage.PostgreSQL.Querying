@@ -70,17 +70,29 @@ internal sealed record ResultReader : IResultReader
             return new ScalarReader(type);
         }
         Expression? resolved = QueryElement.Resolved(element);
+        if (resolved is OptionalElement optional)
+        {
+            return Reader(type, optional.Element) is not IResultReader built ? null
+                : type.IsValueType ? built
+                : new OptionalReader(built);
+        }
         NewExpression? creation = resolved switch
         {
             NewExpression construction => construction,
             MemberInitExpression initialized => initialized.NewExpression,
             _ => null,
         };
+        MemberInitExpression? initialization = resolved as MemberInitExpression;
+        if (creation is { Constructor: null, Type.IsValueType: true })
+        {
+            return initialization is null
+                ? null
+                : Initialized(new DefaultReader(creation.Type), initialization.Bindings);
+        }
         if (creation is not { Constructor: ConstructorInfo constructor })
         {
             return null;
         }
-        MemberInitExpression? initialization = resolved as MemberInitExpression;
         ParameterInfo[] parameters = constructor.GetParameters();
         IResultReader?[] arguments =
         [
