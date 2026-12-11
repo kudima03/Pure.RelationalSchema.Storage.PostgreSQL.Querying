@@ -28,16 +28,6 @@ public sealed record AllNullRowTests : IClassFixture<NullRowFixture>
         + "in SQL, which tests every column of an entity that has none that is never "
         + "NULL, where the row exists in memory.";
 
-    private const string MissingRowOfInitializer =
-        "#128: a missing row an object initializer holds on the second side of a set "
-        + "operation or in the step of a recursion is read as a row of empty cells, "
-        + "where it is null in memory.";
-
-    private const string CastRow =
-        "#135: a row cast to IRow?, a conversion to its own type the compiler "
-        + "keeps, is not taken for a row: the result is refused as one that cannot be "
-        + "read, and a set operation as one of rows of different tables.";
-
     private readonly NullRowFixture _fixture;
 
     private readonly ITestOutputHelper _output;
@@ -117,7 +107,7 @@ public sealed record AllNullRowTests : IClassFixture<NullRowFixture>
         Comparison.AssertSameElements(db => db.Blanks.Concat(db.Blanks));
     }
 
-    [Fact(Skip = CastRow)]
+    [Fact]
     public void HoldsARowCastToARowThatMayBeMissing()
     {
         Comparison.AssertSameElements(db =>
@@ -125,7 +115,7 @@ public sealed record AllNullRowTests : IClassFixture<NullRowFixture>
         );
     }
 
-    [Fact(Skip = CastRow)]
+    [Fact]
     public void ConcatenatesARowCastToARowThatMayBeMissingWithMissingRows()
     {
         Comparison.AssertSameElements(db =>
@@ -336,7 +326,7 @@ public sealed record AllNullRowTests : IClassFixture<NullRowFixture>
         );
     }
 
-    [Theory(Skip = MissingRowOfInitializer)]
+    [Theory]
     [MemberData(nameof(Additions))]
     public void ReadsTheMissingRowsOfTheSecondSideHeldByAnInitializer(string operation)
     {
@@ -376,7 +366,7 @@ public sealed record AllNullRowTests : IClassFixture<NullRowFixture>
         );
     }
 
-    [Fact(Skip = MissingRowOfInitializer)]
+    [Fact]
     public void SelectsTheMissingRowsOfTheSecondSideOutOfAnInitializer()
     {
         Comparison.AssertSameElements(db =>
@@ -387,7 +377,7 @@ public sealed record AllNullRowTests : IClassFixture<NullRowFixture>
         );
     }
 
-    [Fact(Skip = MissingRowOfInitializer)]
+    [Fact]
     public void ReadsTheMissingRowsOfTheStepOfARecursionHeldByAnInitializer()
     {
         Comparison.AssertSameElements(
