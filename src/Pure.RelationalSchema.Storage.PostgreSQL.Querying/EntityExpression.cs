@@ -172,8 +172,7 @@ internal sealed class EntityExpression : ExpressionVisitor
             && Unconverted(node.IfFalse, node.Type) is MethodCallExpression parse
             && Parsed(parse) is MethodCallExpression parsed
             && SameCell(tested, parsed)
-            && Typed(parsed, Nullable.GetUnderlyingType(node.Type) ?? node.Type, true)
-                is Expression typed
+            && Typed(parsed, parse.Type, true) is Expression typed
             ? typed.Type == node.Type ? typed : Expression.Convert(typed, node.Type)
             : base.VisitConditional(node);
     }
@@ -181,17 +180,45 @@ internal sealed class EntityExpression : ExpressionVisitor
     /// <summary>
     /// The cell whose text a static <c>Parse</c> of a scalar type reads, with any
     /// other argument a constant (the invariant culture, number or date styles that
-    /// assume no local time).
+    /// assume no local time) under which the parse is the value of the column. A
+    /// parse given no provider reads with the current culture, and is the value of
+    /// the column only where that culture reads the invariant text as the invariant
+    /// culture does (see <see cref="CurrentCulture"/>).
     /// </summary>
-    private static MethodCallExpression? Parsed(MethodCallExpression node)
+    /// <exception cref="NotSupportedException">
+    /// The styles are ones .NET rejects for the type parsed to.
+    /// </exception>
+    private MethodCallExpression? Parsed(MethodCallExpression node)
     {
-        return node is { Object: null, Method.Name: nameof(int.Parse) }
-            && node.Arguments.Count > 0
-            && node.Arguments[0] is MemberExpression text
-            && node.Type == node.Method.DeclaringType
-            && node.Arguments.Skip(1).All(IsInvariant)
-            ? Cell(text)
-            : null;
+        if (
+            node is not { Object: null, Method.Name: nameof(int.Parse) }
+            || node.Arguments.Count == 0
+            || node.Arguments[0] is not MemberExpression text
+            || node.Type != node.Method.DeclaringType
+            || Cell(text) is not MethodCallExpression cell
+        )
+        {
+            return null;
+        }
+        Expression[] options = [.. node.Arguments.Skip(1)];
+        bool invariant =
+            options.All(x => IsInvariant(x, node.Type))
+            && (
+                options.Any(x => x.Type == typeof(IFormatProvider))
+                || new CurrentCulture().ReadsAsInvariant(node.Type)
+            )
+            && options.All(x => Reads(Column(cell).Column, x));
+        return invariant ? cell : null;
+    }
+
+    /// <summary>
+    /// Whether number styles read every text of the column: those of a
+    /// <c>double</c> column must allow the point and the exponent its text may hold.
+    /// </summary>
+    private static bool Reads(ColumnProperty column, Expression option)
+    {
+        return new ClosureValue(option).Value is not NumberStyles styles
+            || column.IsReadWith(styles);
     }
 
     /// <summary>
@@ -203,7 +230,10 @@ internal sealed class EntityExpression : ExpressionVisitor
     /// text may hold and read it as a decimal number, not a hexadecimal or binary
     /// one (the translator rejects any other).
     /// </summary>
-    private static bool IsInvariant(Expression option)
+    /// <exception cref="NotSupportedException">
+    /// The styles are ones .NET rejects for the type parsed to.
+    /// </exception>
+    private static bool IsInvariant(Expression option, Type parsed)
     {
         return option is ConstantExpression or MemberExpression { Expression: null }
             && new ClosureValue(option).Value switch
@@ -212,15 +242,66 @@ internal sealed class EntityExpression : ExpressionVisitor
                     provider,
                     CultureInfo.InvariantCulture
                 ),
-                DateTimeStyles styles => (
-                    styles & (DateTimeStyles.AssumeLocal | DateTimeStyles.AssumeUniversal)
-                ) == 0,
-                NumberStyles styles => (
-                    styles & (NumberStyles.AllowHexSpecifier | NumberStyles.AllowBinarySpecifier)
-                ) == 0
+                DateTimeStyles styles => IsValid(styles, parsed)
+                    && (
+                        styles
+                        & (DateTimeStyles.AssumeLocal | DateTimeStyles.AssumeUniversal)
+                    ) == 0,
+                NumberStyles styles => IsValid(styles)
+                    && (
+                        styles
+                        & (
+                            NumberStyles.AllowHexSpecifier
+                            | NumberStyles.AllowBinarySpecifier
+                        )
+                    ) == 0
                     && (styles & NumberStyles.AllowLeadingSign) != 0,
                 _ => false,
             };
+    }
+
+    /// <summary>
+    /// Whether .NET accepts the date styles for a parse to the type: defined ones,
+    /// a round trip of the kind with no assumption or adjustment of it, and for a
+    /// <see cref="DateOnly"/> or a <see cref="TimeOnly"/> those of white space only.
+    /// </summary>
+    /// <exception cref="NotSupportedException">The styles are rejected.</exception>
+    private static bool IsValid(DateTimeStyles styles, Type parsed)
+    {
+        DateTimeStyles kinds =
+            DateTimeStyles.AssumeLocal
+            | DateTimeStyles.AssumeUniversal
+            | DateTimeStyles.AdjustToUniversal;
+        DateTimeStyles allowed =
+            parsed == typeof(DateTime)
+                ? DateTimeStyles.AllowWhiteSpaces
+                    | DateTimeStyles.NoCurrentDateDefault
+                    | DateTimeStyles.RoundtripKind
+                    | kinds
+                : DateTimeStyles.AllowWhiteSpaces;
+        return (styles & ~allowed) == 0
+            && ((styles & DateTimeStyles.RoundtripKind) == 0 || (styles & kinds) == 0)
+            ? true
+            : throw new NotSupportedException(
+                $"The date styles '{styles}' are not valid for a parse to {parsed}."
+            );
+    }
+
+    /// <summary>
+    /// Whether .NET accepts the number styles: defined ones.
+    /// </summary>
+    /// <exception cref="NotSupportedException">The styles are rejected.</exception>
+    private static bool IsValid(NumberStyles styles)
+    {
+        NumberStyles defined =
+            NumberStyles.Any
+            | NumberStyles.AllowHexSpecifier
+            | NumberStyles.AllowBinarySpecifier;
+        return (styles & ~defined) == 0
+            ? true
+            : throw new NotSupportedException(
+                $"The number styles '{styles}' are not valid for a parse."
+            );
     }
 
     /// <summary>

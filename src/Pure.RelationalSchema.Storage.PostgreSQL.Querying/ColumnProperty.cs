@@ -144,6 +144,18 @@ internal sealed record ColumnProperty
     }
 
     /// <summary>
+    /// Whether number styles read every text of the column, so that a parse with
+    /// them is the value of the column: the text of a <c>double</c> may hold a
+    /// point and an exponent, which the styles must allow.
+    /// </summary>
+    public bool IsReadWith(NumberStyles styles)
+    {
+        NumberStyles floating =
+            NumberStyles.AllowDecimalPoint | NumberStyles.AllowExponent;
+        return TypeName != "double" || (styles & floating) == floating;
+    }
+
+    /// <summary>
     /// Whether a number column is read as another number type by a conversion the
     /// translator writes: not to a <c>ushort</c> or a <c>uint</c>, which wraps in
     /// C# where a cast to the wider PostgreSQL type does not, and to a
