@@ -387,11 +387,7 @@ public sealed record AsyncQueryShapeTests : IClassFixture<ExecutionFixture>
         );
     }
 
-    [Fact(
-        Skip = "#135: Cast<object>() of a sequence of text or rows is refused with "
-            + "NotSupportedException (ResultReader reads by the cast type, object), where "
-            + "LINQ returns the elements unchanged."
-    )]
+    [Fact]
     public async Task ReadsValuesCastToObjectAsynchronously()
     {
         await AssertSameAsync(
@@ -557,11 +553,7 @@ public sealed record AsyncQueryShapeTests : IClassFixture<ExecutionFixture>
         Assert.Equal(keys.AsEnumerable(), await Async(keys).ToArrayAsync());
     }
 
-    [Fact(
-        Skip = "#135: over a connection that is no DbConnection, asynchronous "
-            + "enumeration ignores a token cancelled before it starts and returns every "
-            + "row, where over a DbConnection it throws OperationCanceledException."
-    )]
+    [Fact]
     public async Task ThrowsForACancelledTokenOverAConnectionThatIsNoDbConnection()
     {
         using RecordingConnection connection = new RecordingConnection(

@@ -58,6 +58,14 @@ internal sealed record ResultReader : IResultReader
 
     private static IResultReader? Reader(Type type, Expression? element)
     {
+        if (
+            type == typeof(object)
+            && QueryElement.Resolved(element) is { } cast
+            && cast.Type != typeof(object)
+        )
+        {
+            return Reader(cast.Type, cast);
+        }
         if (type == typeof(IRow))
         {
             return QueryElement.RowOf(element) is ElementRow row
