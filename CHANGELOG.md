@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.0-preview.0.13.3] - 2026-12-11
+
+### Fixed
+
+- A missing row of a left join that an object initializer holds (`new Holder { Row = row }`) on the second side of `Concat`, `Union` or `UnionBy`, or in the step of `WithRecursive`, is read as `null`; it was read as a row of empty cells.
+- An object under `DefaultIfEmpty` (the object the inner query of a left join projects, or `source.Select(x => new { ... }).DefaultIfEmpty()`) is `null` where no row matches, and the rows it holds are `null` with it, also inside the default value tuple; it was built from the NULL columns. The provider tells a missing object by every column of it being NULL.
+- A row cast to `IRow?` (`(IRow?)row`) is read as a row: the result was refused as one that cannot be read, and a set operation with it as one of rows of different tables.
+- A value tuple built by its initializer alone (`new ValueTuple<string, IRow?> { Item1 = ..., Item2 = ... }`) is read; it threw `NotSupportedException`.
+- A `double` cell parsed with number styles that reject its text (`NumberStyles.Integer`, `NumberStyles.Number`, any style without the decimal point or the exponent) is no longer read as the column: the parse fails as it does over the enumerated rows, where it returned the stored value.
+- The guarded parse `string.IsNullOrEmpty(text) ? null : (long?)short.Parse(text, ...)` is read as the type the text is parsed to, so it fails on a value that type cannot hold; it was read as the column converted to the wider type.
+- A parse with styles .NET rejects (undefined `NumberStyles` flags, `DateTimeStyles.RoundtripKind` with an adjustment of the kind, any style but white space for a `DateOnly` or a `TimeOnly`) throws `NotSupportedException` before any statement runs; it returned the column's values.
+- A token cancelled before asynchronous enumeration starts throws `OperationCanceledException` over a connection that is not a `DbConnection` too, where the statement ran and every row was returned.
+- `Cast<object>()` of a translated query (`rows.Select(...).Cast<object>()`, `provider.CreateQuery(expression).Cast<object>()`) returns its elements; it threw `NotSupportedException`.
+
+### Changed
+
+- A cell parsed without a format provider (`double.Parse(text)`, `DateTime.Parse(text)`) is read as the column only where the current culture reads the invariant text of the type as the invariant culture does. Under a culture that does not (a `double` under `de-DE`, a date under a culture that writes the day first or counts years otherwise) the query throws `NotSupportedException`, where it returned values that differed from the same parse over the enumerated rows. Integer parses (`long.Parse(text)`) are read as before under ordinary cultures; pass `CultureInfo.InvariantCulture` to read the column under every culture.
+
 ## [0.1.0-preview.0.13.2] - 2026-12-10
 
 ### Added
