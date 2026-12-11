@@ -32,6 +32,7 @@ internal sealed record RowsAsyncEnumerable : IAsyncEnumerable<IRow>
         CancellationToken cancellationToken = default
     )
     {
+        cancellationToken.ThrowIfCancellationRequested();
         IReadOnlyList<IRow> rows = _connection is DbConnection connection
             ? await ReadAsync(connection, cancellationToken)
             : [.. new RowsEnumerable(_connection, _schemaName, _table)];

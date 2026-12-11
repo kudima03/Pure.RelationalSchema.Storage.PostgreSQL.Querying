@@ -57,6 +57,7 @@ internal sealed record TranslatedStatement : IAsyncEnumerable<object?>
         CancellationToken cancellationToken = default
     )
     {
+        cancellationToken.ThrowIfCancellationRequested();
         IReadOnlyList<object?> values = _connection is DbConnection connection
             ? await ValuesAsync(connection, cancellationToken)
             : Values();
