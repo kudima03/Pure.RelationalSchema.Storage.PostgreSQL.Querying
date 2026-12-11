@@ -20,11 +20,11 @@ namespace Pure.RelationalSchema.Storage.PostgreSQL.Querying.Tests;
 public sealed record AllNullRowTests : IClassFixture<NullRowFixture>
 {
     private const string NullRowReadAsMissing =
-        "#129: a row whose cells are all NULL is read as null where the row may be "
+        "#129 (translator #174): a row whose cells are all NULL is read as null where the row may be "
         + "missing, where it is a row of empty cells in memory.";
 
     private const string NullRowTestedAsMissing =
-        "#TBD translator: a left-joined row whose columns are all NULL tests as null "
+        "#135 (translator #174): a left-joined row whose columns are all NULL tests as null "
         + "in SQL, which tests every column of an entity that has none that is never "
         + "NULL, where the row exists in memory.";
 
@@ -34,7 +34,7 @@ public sealed record AllNullRowTests : IClassFixture<NullRowFixture>
         + "where it is null in memory.";
 
     private const string CastRow =
-        "#TBD here: a row cast to IRow?, a conversion to its own type the compiler "
+        "#135: a row cast to IRow?, a conversion to its own type the compiler "
         + "keeps, is not taken for a row: the result is refused as one that cannot be "
         + "read, and a set operation as one of rows of different tables.";
 

@@ -22,16 +22,16 @@ namespace Pure.RelationalSchema.Storage.PostgreSQL.Querying.Tests;
 public sealed record OptionalRowShapeTests : IClassFixture<ExecutionFixture>
 {
     private const string InitializedStruct =
-        "#TBD here: a value tuple built by its initializer alone, which has no "
+        "#135: a value tuple built by its initializer alone, which has no "
         + "constructor, is refused as a result that cannot be read, where an object "
         + "built with an initializer is read.";
 
     private const string MissingObject =
-        "#TBD here: the object of a DefaultIfEmpty that has no row is built from the "
+        "#135: the object of a DefaultIfEmpty that has no row is built from the "
         + "NULL columns, with a row of empty cells, where it is null in memory.";
 
     private const string DefaultedTupleRow =
-        "#TBD here: the row a value tuple holds is a row of empty cells in the "
+        "#135: the row a value tuple holds is a row of empty cells in the "
         + "default tuple of a DefaultIfEmpty that has no row, where it is null in "
         + "memory.";
 
