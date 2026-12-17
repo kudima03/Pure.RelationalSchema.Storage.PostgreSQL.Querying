@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.0-preview.0.13.4] - 2026-12-17
+
 ### Fixed
 
 - A `datetime` cell parsed with `DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal` is read as the column itself, with the kind `Utc`, also through the guarded parse of a nullable cell (`string.IsNullOrEmpty(text) ? null : DateTime.Parse(text, ...)`), where its timestamp was written to text part by part and read back with `TO_TIMESTAMP` (#143). A filter on it can use an index on the column, the statement is as long as for the column parsed with no styles (`startOfHour(startOfMinute(...))` and deeper nestings no longer multiply it), and a group key of it no longer fails in PostgreSQL. An infinite timestamp is read as `DateTime.MaxValue` or `DateTime.MinValue` of the kind `Utc`, the value the parse of its cell text gives, where it threw.
