@@ -33,6 +33,10 @@ internal sealed class EntityExpression : ExpressionVisitor
 
     private readonly Dictionary<ParameterExpression, Expression> _bindings = [];
 
+    private static readonly MethodInfo SpecifyKind = typeof(DateTime).GetMethod(
+        nameof(DateTime.SpecifyKind)
+    )!;
+
     public EntityExpression(IEnumerable<PostgreSqlStoredTableDataSet> tables)
     {
         foreach (PostgreSqlStoredTableDataSet table in tables)
@@ -83,7 +87,7 @@ internal sealed class EntityExpression : ExpressionVisitor
             Expression? typed = Typed(parsed, node.Type, false);
             if (typed is not null)
             {
-                return typed;
+                return Kinded(typed, node);
             }
         }
         if (Empty(node) is MethodCallExpression tested)
@@ -172,7 +176,8 @@ internal sealed class EntityExpression : ExpressionVisitor
             && Unconverted(node.IfFalse, node.Type) is MethodCallExpression parse
             && Parsed(parse) is MethodCallExpression parsed
             && SameCell(tested, parsed)
-            && Typed(parsed, parse.Type, true) is Expression typed
+            && Typed(parsed, parse.Type, true) is Expression column
+            && Kinded(column, parse) is Expression typed
             ? typed.Type == node.Type ? typed : Expression.Convert(typed, node.Type)
             : base.VisitConditional(node);
     }
@@ -224,9 +229,11 @@ internal sealed class EntityExpression : ExpressionVisitor
     /// <summary>
     /// Whether an argument of a parse, a constant or a static member such as
     /// <c>CultureInfo.InvariantCulture</c>, reads the text as the cell writes it, so
-    /// that the parse is the value of the column: date styles that assume no time
-    /// zone, local or universal (the translator reads a universal parse as the
-    /// instant with the kind <c>Utc</c>), and number styles that allow the sign the
+    /// that the parse is the value of the column: date styles that assume no local
+    /// time zone and no universal one unless they adjust to it, which reads the
+    /// stored timestamp with the kind <c>Utc</c> (see <see cref="Kinded"/>; a universal
+    /// time converted to the local one, or a local time, depends on the time zone of
+    /// the client, which the translator rejects), and number styles that allow the sign the
     /// text may hold and read it as a decimal number, not a hexadecimal or binary
     /// one (the translator rejects any other).
     /// </summary>
@@ -243,10 +250,11 @@ internal sealed class EntityExpression : ExpressionVisitor
                     CultureInfo.InvariantCulture
                 ),
                 DateTimeStyles styles => IsValid(styles, parsed)
+                    && (styles & DateTimeStyles.AssumeLocal) == 0
                     && (
-                        styles
-                        & (DateTimeStyles.AssumeLocal | DateTimeStyles.AssumeUniversal)
-                    ) == 0,
+                        (styles & DateTimeStyles.AssumeUniversal) == 0
+                        || (styles & DateTimeStyles.AdjustToUniversal) != 0
+                    ),
                 NumberStyles styles => IsValid(styles)
                     && (
                         styles
@@ -258,6 +266,42 @@ internal sealed class EntityExpression : ExpressionVisitor
                     && (styles & NumberStyles.AllowLeadingSign) != 0,
                 _ => false,
             };
+    }
+
+    /// <summary>
+    /// The column a parse reads, of the kind the parse gives: one that reads the text
+    /// as UTC (<c>AssumeUniversal | AdjustToUniversal</c>) is the stored timestamp of
+    /// the kind <c>Utc</c>, as the text holds no zone, given the kind with
+    /// <c>DateTime.SpecifyKind</c>, which the translator writes as the column itself;
+    /// the nullable column is NULL where it is, a conditional the translator reads as
+    /// the column too.
+    /// </summary>
+    private static Expression Kinded(Expression column, MethodCallExpression parse)
+    {
+        bool universal = parse.Arguments.Any(x =>
+            x.Type == typeof(DateTimeStyles)
+            && new ClosureValue(x).Value is DateTimeStyles styles
+            && (styles & DateTimeStyles.AssumeUniversal) != 0
+        );
+        return !universal ? column
+            : column.Type == typeof(DateTime) ? Universal(column)
+            : Expression.Condition(
+                Expression.Equal(column, Expression.Constant(null, column.Type)),
+                Expression.Constant(null, column.Type),
+                Expression.Convert(
+                    Universal(Expression.Convert(column, typeof(DateTime))),
+                    column.Type
+                )
+            );
+    }
+
+    private static MethodCallExpression Universal(Expression moment)
+    {
+        return Expression.Call(
+            SpecifyKind,
+            moment,
+            Expression.Constant(DateTimeKind.Utc)
+        );
     }
 
     /// <summary>

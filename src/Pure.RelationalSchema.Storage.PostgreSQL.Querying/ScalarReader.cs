@@ -8,7 +8,8 @@ namespace Pure.RelationalSchema.Storage.PostgreSQL.Querying;
 /// an enum from the number of its underlying type, a <see cref="DateTimeOffset"/>
 /// from the instant of a <c>timestamptz</c>, at the UTC offset, or from a
 /// <c>timestamp</c> as .NET converts a <see cref="DateTime"/> of no kind, a local
-/// time, and any other value converted to the type (a value of the type, the bytes
+/// time, a <see cref="DateTime"/> of a <c>timestamptz</c> with the kind <c>Utc</c>,
+/// and any other value converted to the type (a value of the type, the bytes
 /// of a <c>bytea</c> among them, stays as it is). NULL is null for a reference or
 /// nullable type, where a value type has no value to give for it.
 /// </summary>
@@ -28,7 +29,7 @@ internal sealed record ScalarReader : IResultReader
 
     public object? Read(IDataRecord record, int offset)
     {
-        object value = record.GetValue(offset);
+        object value = Instant(record, offset, record.GetValue(offset));
         return value is DBNull ? Null()
             : _type == typeof(string) ? new CellText(value).TextValue
             : _type.IsEnum
@@ -42,6 +43,20 @@ internal sealed record ScalarReader : IResultReader
                 )
             : _type == typeof(DateTimeOffset) ? new DateTimeOffset((DateTime)value)
             : Convert.ChangeType(value, _type, CultureInfo.InvariantCulture);
+    }
+
+    /// <summary>
+    /// A value of a <c>timestamptz</c> column with the kind <c>Utc</c>, which Npgsql
+    /// gives every instant but the infinite ones, read as <see cref="DateTime.MaxValue"/>
+    /// or <see cref="DateTime.MinValue"/> of no kind.
+    /// </summary>
+    private static object Instant(IDataRecord record, int offset, object value)
+    {
+        return
+            value is DateTime { Kind: not DateTimeKind.Utc } moment
+            && record.GetDataTypeName(offset) == "timestamp with time zone"
+            ? DateTime.SpecifyKind(moment, DateTimeKind.Utc)
+            : value;
     }
 
     /// <exception cref="InvalidOperationException">

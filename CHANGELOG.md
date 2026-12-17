@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- A `datetime` cell parsed with `DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal` is read as the column itself, with the kind `Utc`, also through the guarded parse of a nullable cell (`string.IsNullOrEmpty(text) ? null : DateTime.Parse(text, ...)`), where its timestamp was written to text part by part and read back with `TO_TIMESTAMP` (#143). A filter on it can use an index on the column, the statement is as long as for the column parsed with no styles (`startOfHour(startOfMinute(...))` and deeper nestings no longer multiply it), and a group key of it no longer fails in PostgreSQL. An infinite timestamp is read as `DateTime.MaxValue` or `DateTime.MinValue` of the kind `Utc`, the value the parse of its cell text gives, where it threw.
+
+### Changed
+
+- Updated the `Linq.Expressions.Translation.PostgreSql` dependency from 0.1.0-preview.0.11.2 to 0.1.0-preview.0.11.3, which fixes statements PostgreSQL rejected (a conditional group key read in a conditional, groups of rows ordered by a boolean or a Guid, `DISTINCT ON` without columns, untyped `NULL` and text constants, an ordinal comparison with an ordinal extreme on its right), `long` constants computed in 32 bits and `double` ones as exact numbers, and a `Sum` that could add up every row. A nullable value equal to a constant is `=` in a filter, where an index on the column can serve it. An operation on constants that fails in a projection now fails in PostgreSQL, and only when a row reaches it.
+
 ## [0.1.0-preview.0.13.3] - 2026-12-11
 
 ### Fixed

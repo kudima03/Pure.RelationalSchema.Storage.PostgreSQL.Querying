@@ -11,10 +11,11 @@ namespace Pure.RelationalSchema.Storage.PostgreSQL.Querying.Tests;
 /// connection whose session is ahead of UTC, or behind it, and is compared with the
 /// same query over the rows enumerated in UTC, at the edges of the range of
 /// <see cref="DateTime"/>, around midnight and at the end of a year. A parse of the
-/// cell text, <c>DateTime.Parse(text, invariant)</c>, is read as the column; a parse
-/// assuming UTC (<c>AssumeUniversal | AdjustToUniversal</c>) stays a parse of the
-/// text, which the translator reads as a <c>timestamptz</c>, whose parts PostgreSQL
-/// takes in the session's zone.
+/// cell text, <c>DateTime.Parse(text, invariant)</c>, is read as the column, and a
+/// parse assuming UTC (<c>AssumeUniversal | AdjustToUniversal</c>) as the column of
+/// the kind <c>Utc</c>, which the translator reads at the UTC offset whatever the
+/// session's zone is, its parts as the column's, and the guarded parse of a
+/// nullable cell as the same column.
 /// </summary>
 public sealed record SessionTimeZoneTests : IClassFixture<SessionTimeZoneFixture>
 {
@@ -333,6 +334,79 @@ public sealed record SessionTimeZoneTests : IClassFixture<SessionTimeZoneFixture
             );
     }
 
+    [Theory]
+    [InlineData(Ahead)]
+    [InlineData(Behind)]
+    public void ReadsStoredDateTimesParsedAsUniversal(string zone)
+    {
+        Comparison(zone).AssertSameElements(db => Universally(db.Values));
+    }
+
+    [Theory]
+    [InlineData(Ahead)]
+    [InlineData(Behind)]
+    public void ReadsGuardedStoredDateTimesParsedAsUniversal(string zone)
+    {
+        SessionTimeZoneComparison comparison = Comparison(zone);
+
+        comparison.AssertSameElements(db => GuardedUniversally(db.Values));
+        comparison.AssertSameElements(db =>
+            GuardedUniversally(db.Values)
+                .Select(x => new ValueTuple<string, int, int, DateTime?>(
+                    x.Item1,
+                    x.Item2.HasValue ? x.Item2.Value.Year : -1,
+                    x.Item2.HasValue ? x.Item2.Value.Hour : -1,
+                    x.Item2.HasValue ? x.Item2.Value.Date : null
+                ))
+        );
+    }
+
+    [Theory]
+    [InlineData(Ahead)]
+    [InlineData(Behind)]
+    public void ComparesStoredDateTimesParsedAsUniversalWithCapturedOnesToTheFraction(
+        string zone
+    )
+    {
+        DateTime since = new DateTime(2000, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        DateTime until = new DateTime(2024, 12, 31, 12, 34, 56, 120, DateTimeKind.Utc);
+        SessionTimeZoneComparison comparison = Comparison(zone);
+
+        comparison.AssertSameElements(db =>
+            Universally(db.Values)
+                .Where(x => x.Item2 >= since && x.Item2 < until)
+                .Select(x => x.Item1)
+        );
+        comparison.AssertSameElements(db =>
+            GuardedUniversally(db.Values)
+                .Where(x => x.Item2 == until)
+                .Select(x => x.Item1)
+        );
+    }
+
+    [Theory]
+    [InlineData(Ahead)]
+    [InlineData(Behind)]
+    public void GroupsStoredDateTimesParsedAsUniversalByTheirDay(string zone)
+    {
+        SessionTimeZoneComparison comparison = Comparison(zone);
+
+        comparison.AssertSameElements(db =>
+            Universally(db.Values)
+                .GroupBy(x => x.Item2.Date)
+                .Select(x => new ValueTuple<DateTime, int, DateTime>(
+                    x.Key,
+                    x.Count(),
+                    x.Max(row => row.Item2)
+                ))
+        );
+        comparison.AssertSameElements(db =>
+            GuardedUniversally(db.Values)
+                .GroupBy(x => x.Item2)
+                .Select(x => new ValueTuple<DateTime?, int>(x.Key, x.Count()))
+        );
+    }
+
     private SessionTimeZoneComparison Comparison(string zone)
     {
         return new SessionTimeZoneComparison(_fixture, zone);
@@ -386,8 +460,29 @@ public sealed record SessionTimeZoneTests : IClassFixture<SessionTimeZoneFixture
     }
 
     /// <summary>
+    /// The id of each row, and its moment parsed assuming UTC where it has one, as
+    /// a nullable cell is read: null where the cell is empty.
+    /// </summary>
+    private IQueryable<ValueTuple<string, DateTime?>> GuardedUniversally(
+        IQueryable<IRow> rows
+    )
+    {
+        return rows.Select(x => new ValueTuple<string, DateTime?>(
+            x.Cells[ValueId].Value.TextValue,
+            string.IsNullOrEmpty(x.Cells[Moment].Value.TextValue)
+                ? null
+                : DateTime.Parse(
+                    x.Cells[Moment].Value.TextValue,
+                    CultureInfo.InvariantCulture,
+                    Universal
+                )
+        ));
+    }
+
+    /// <summary>
     /// The rows of <see cref="Universally"/> whose moment is a whole second, which
-    /// the parse keeps whole (it drops a fraction, issue #110).
+    /// the parse kept whole while it was read from the text (issue #110); the
+    /// column keeps the fraction too.
     /// </summary>
     private IQueryable<ValueTuple<string, DateTime>> UniversalWholeSeconds(
         IQueryable<IRow> rows

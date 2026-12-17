@@ -5,8 +5,6 @@ using Pure.RelationalSchema.Abstractions.Column;
 using Pure.RelationalSchema.HashCodes;
 using Pure.RelationalSchema.Storage.Abstractions;
 
-#pragma warning disable xUnit1004
-
 namespace Pure.RelationalSchema.Storage.PostgreSQL.Querying.Tests;
 
 /// <summary>
@@ -16,16 +14,14 @@ namespace Pure.RelationalSchema.Storage.PostgreSQL.Querying.Tests;
 /// instant it reads in UTC is the stored timestamp. The statement must read the
 /// column as a parse of no styles reads it, not write the timestamp to text and
 /// read the text back, so that it stays the size of the query, nested reads do not
-/// multiply it, and a filter on the column can use an index on it. The values read
-/// and their kind must stay those of the same parse over the enumerated rows.
+/// multiply it, and a filter on the column can use an index on it, through the
+/// guarded parse of a nullable cell too. The values read and their kind must stay
+/// those of the same parse over the enumerated rows: compared, computed with,
+/// grouped, joined, in sets and extremes and after reading, at the edges of the
+/// range of a <see cref="DateTime"/> and for an infinite timestamp.
 /// </summary>
 public sealed record ParsedUniversalDateTimeColumnTests : IClassFixture<ExecutionFixture>
 {
-    private const string WrittenAsText =
-        "A datetime cell parsed with AssumeUniversal | AdjustToUniversal is written "
-        + "to text part by part and read back with TO_TIMESTAMP, not read as the "
-        + "column. Issue #143";
-
     private const int MaxIdentifierLength = 63;
 
     private static readonly DateTimeStyles Universal =
@@ -50,7 +46,7 @@ public sealed record ParsedUniversalDateTimeColumnTests : IClassFixture<Executio
 
     private ExecutionComparison Enumeration => new ExecutionComparison(_fixture);
 
-    [Fact(Skip = WrittenAsText)]
+    [Fact]
     public void ProjectsADateTimeParsedAsUniversalAsTheColumn()
     {
         string statement = Statement(db =>
@@ -73,7 +69,7 @@ public sealed record ParsedUniversalDateTimeColumnTests : IClassFixture<Executio
         );
     }
 
-    [Fact(Skip = WrittenAsText)]
+    [Fact]
     public void FiltersADateTimeParsedAsUniversalByTheColumn()
     {
         DateTime moment = new DateTime(2000, 1, 1, 0, 0, 0, DateTimeKind.Utc);
@@ -95,7 +91,7 @@ public sealed record ParsedUniversalDateTimeColumnTests : IClassFixture<Executio
         Assert.DoesNotContain("EXTRACT", condition, StringComparison.Ordinal);
     }
 
-    [Fact(Skip = WrittenAsText)]
+    [Fact]
     public void FilterOnADateTimeParsedAsUniversalUsesAnIndexOnTheColumn()
     {
         DateTime moment = new DateTime(2000, 1, 1, 0, 0, 0, DateTimeKind.Utc);
@@ -118,7 +114,7 @@ public sealed record ParsedUniversalDateTimeColumnTests : IClassFixture<Executio
     // Each start of a period reads the one before it several times: the statement
     // grows with every one nested as it does over the column parsed bare, by
     // the operators, not by the text of the cell.
-    [Fact(Skip = WrittenAsText)]
+    [Fact]
     public void NestedPeriodsOfADateTimeParsedAsUniversalAreAsLongAsOfTheColumn()
     {
         string universal = Statement(db =>
@@ -146,6 +142,267 @@ public sealed record ParsedUniversalDateTimeColumnTests : IClassFixture<Executio
         );
 
         Assert.InRange(universal.Length, 0, bare.Length * 2);
+    }
+
+    [Fact]
+    public void ProjectsAGuardedDateTimeParsedAsUniversalAsTheColumn()
+    {
+        string projection = Projection(Statement(db => Guardedly(db.Values)));
+
+        Assert.DoesNotContain("CASE", projection, StringComparison.Ordinal);
+        Assert.DoesNotContain("TO_TIMESTAMP", projection, StringComparison.Ordinal);
+        Assert.Contains(
+            $"t0.{Identifier(Moment)} AT TIME ZONE 'UTC' AS",
+            projection,
+            StringComparison.Ordinal
+        );
+    }
+
+    [Fact]
+    public void FilterOnAGuardedDateTimeParsedAsUniversalUsesAnIndexOnTheColumn()
+    {
+        DateTime moment = new DateTime(2000, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+
+        string statement = Statement(db =>
+            Guardedly(db.Values).Where(x => x.Item2 == moment).Select(x => x.Item1)
+        );
+
+        Assert.Contains("Index Cond", IndexedPlan(statement), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void RangeOfAGuardedDateTimeParsedAsUniversalUsesAnIndexOnTheColumn()
+    {
+        DateTime since = new DateTime(2000, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        DateTime until = new DateTime(2030, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+
+        string statement = Statement(db =>
+            Guardedly(db.Values)
+                .Where(x => x.Item2 >= since && x.Item2 < until)
+                .Select(x => x.Item1)
+        );
+
+        Assert.Contains("Index Cond", IndexedPlan(statement), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void RangeOfADateTimeParsedAsUniversalUsesAnIndexOnTheColumn()
+    {
+        DateTime since = new DateTime(2000, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        DateTime until = new DateTime(2030, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+
+        string statement = Statement(db =>
+            Universally(db.Values)
+                .Where(x => x.Item2 >= since && x.Item2 < until)
+                .Select(x => x.Item1)
+        );
+
+        Assert.Contains("Index Cond", IndexedPlan(statement), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ComparesGuardedDateTimesParsedAsUniversalAsInMemory()
+    {
+        DateTime moment = new DateTime(2000, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        DateTime since = new DateTime(2000, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+
+        Enumeration.AssertSameElements(db =>
+            Guardedly(db.Values).Where(x => x.Item2 == moment).Select(x => x.Item1)
+        );
+        Enumeration.AssertSameElements(db =>
+            Guardedly(db.Values).Where(x => x.Item2 == null).Select(x => x.Item1)
+        );
+        Enumeration.AssertSameElements(db =>
+            Guardedly(db.Values).Where(x => !(x.Item2 == moment)).Select(x => x.Item1)
+        );
+        Enumeration.AssertSameElements(db =>
+            Guardedly(db.Values).Where(x => x.Item2 >= since).Select(x => x.Item1)
+        );
+        Enumeration.AssertSameElements(db =>
+            Guardedly(db.Values)
+                .Select(x => new ValueTuple<string, DateTime, bool>(
+                    x.Item1,
+                    x.Item2 ?? moment,
+                    x.Item2 == moment
+                ))
+        );
+    }
+
+    [Fact]
+    public void ComputesWithDateTimesParsedAsUniversalAsInMemory()
+    {
+        DateTime moment = new DateTime(2000, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+
+        Enumeration.AssertSameElements(db =>
+            Universally(db.Values)
+                .Select(x => new ValueTuple<string, DateTime, int, DateTime, DateTime>(
+                    x.Item1,
+                    x.Item2.Date,
+                    x.Item2.Year,
+                    x.Item1 == "1" ? moment : x.Item2,
+                    new DateTime(x.Item2.Year, x.Item2.Month, 1, 0, 0, 0, DateTimeKind.Utc)
+                ))
+        );
+        Enumeration.AssertSameElements(db =>
+            Universally(db.Values)
+                .Where(x => x.Item2.Year > 1 && x.Item2.Year < 9999)
+                .Select(x => new ValueTuple<string, DateTime, TimeSpan>(
+                    x.Item1,
+                    x.Item2.AddDays(1),
+                    x.Item2 - moment
+                ))
+        );
+        Enumeration.AssertSameElements(db =>
+            Universally(db.Values)
+                .Where(x => (DateTimeOffset)x.Item2 > new DateTimeOffset(moment))
+                .Select(x => new ValueTuple<string, DateTimeOffset>(
+                    x.Item1,
+                    (DateTimeOffset)x.Item2
+                ))
+        );
+    }
+
+    [Fact]
+    public void GroupsAndJoinsByDateTimesParsedAsUniversalAsInMemory()
+    {
+        Enumeration.AssertSameElements(db =>
+            Guardedly(db.Values)
+                .GroupBy(x => x.Item2)
+                .Select(g => new ValueTuple<DateTime?, int>(g.Key, g.Count()))
+        );
+        Enumeration.AssertSameElements(db =>
+            Universally(db.Values)
+                .GroupBy(x => x.Item2.Year > 2000)
+                .Select(g => new ValueTuple<bool, DateTime, DateTime>(
+                    g.Key,
+                    g.Min(x => x.Item2),
+                    g.Max(x => x.Item2)
+                ))
+        );
+        Enumeration.AssertSameElements(db =>
+            Guardedly(db.Values)
+                .Join(
+                    Universally(db.Values),
+                    x => x.Item2,
+                    y => (DateTime?)y.Item2,
+                    (x, y) => new ValueTuple<string, string, DateTime?>(
+                        x.Item1,
+                        y.Item1,
+                        x.Item2
+                    )
+                )
+        );
+    }
+
+    [Fact]
+    public void ReadsSetsAndExtremesOfDateTimesParsedAsUniversalAsInMemory()
+    {
+        DateTime moment = new DateTime(2000, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+
+        Enumeration.AssertSameElements(db =>
+            Universally(db.Values)
+                .Select(x => x.Item2)
+                .Union(Universally(db.Values).Select(x => moment))
+        );
+        Enumeration.AssertSameElements(db =>
+            Universally(db.Values).Select(x => x.Item2).Distinct()
+        );
+        Enumeration.AssertSameOrder(db =>
+            Universally(db.Values)
+                .OrderBy(x => x.Item2)
+                .ThenBy(x => x.Item1)
+                .Select(x => x.Item1)
+        );
+        Enumeration.AssertSameValue(db => Universally(db.Values).Max(x => x.Item2));
+        Enumeration.AssertSameValue(db => Guardedly(db.Values).Min(x => x.Item2));
+    }
+
+    // A value read with the kind Utc is the instant of its UTC time when it is
+    // computed with after reading: at the UTC offset, whatever the local zone.
+    [Fact]
+    public void ComputesWithDateTimesParsedAsUniversalAfterReading()
+    {
+        Enumeration.AssertSameValue(db =>
+            string.Join(
+                ',',
+                Universally(db.Values)
+                    .AsEnumerable()
+                    .Select(x =>
+                        x.Item1
+                        + "="
+                        + new DateTimeOffset(x.Item2).ToString(
+                            "O",
+                            CultureInfo.InvariantCulture
+                        )
+                    )
+                    .Order(StringComparer.Ordinal)
+            )
+        );
+    }
+
+    // Npgsql reads an infinite timestamp as DateTime.MaxValue or DateTime.MinValue
+    // of no kind, a timestamptz too. The column given the kind Utc is that value of
+    // the kind Utc, as the parse of its cell text reads it, and the same value as the
+    // column read bare.
+    [Fact]
+    public void ReadsInfiniteDateTimesParsedAsUniversalAsTheColumn()
+    {
+        using IDbTransaction transaction = _fixture.Connection.BeginTransaction();
+        using IDbCommand command = _fixture.Connection.CreateCommand();
+
+        command.Transaction = transaction;
+        command.CommandText =
+            $"UPDATE {TestSchema.Name(_fixture.Store, _fixture.Values)} "
+            + $"SET {Identifier(Moment)} = CASE WHEN {Identifier(ValueId)} = '1' "
+            + "THEN TIMESTAMP 'infinity' ELSE TIMESTAMP '-infinity' END "
+            + $"WHERE {Identifier(ValueId)} IN ('1', '2')";
+        _ = command.ExecuteNonQuery();
+
+        ExecutionTables stored = ExecutionTables.Stored(_fixture, _fixture.Connection);
+        Dictionary<string, DateTime> bare = Named(stored.Values)
+            .Select(x => new ValueTuple<string, DateTime>(
+                x.Cells[ValueId].Value.TextValue,
+                DateTime.Parse(x.Cells[Moment].Value.TextValue, CultureInfo.InvariantCulture)
+            ))
+            .ToDictionary(x => x.Item1, x => x.Item2);
+        Dictionary<string, DateTime> universal = Universally(stored.Values)
+            .ToDictionary(x => x.Item1, x => x.Item2);
+        Dictionary<string, DateTime?> guarded = Guardedly(stored.Values)
+            .ToDictionary(x => x.Item1, x => x.Item2);
+        Dictionary<string, DateTimeOffset> instants = Universally(stored.Values)
+            .Select(x => new ValueTuple<string, DateTimeOffset>(
+                x.Item1,
+                (DateTimeOffset)x.Item2
+            ))
+            .ToDictionary(x => x.Item1, x => x.Item2);
+        Dictionary<string, DateTime> parsed = Named(stored.Values)
+            .AsEnumerable()
+            .ToDictionary(
+                x => x.Cells[ValueId].Value.TextValue,
+                x =>
+                    DateTime.Parse(
+                        x.Cells[Moment].Value.TextValue,
+                        CultureInfo.InvariantCulture,
+                        Universal
+                    )
+            );
+
+        transaction.Rollback();
+
+        Assert.Equal(DateTime.MaxValue, universal["1"]);
+        Assert.Equal(DateTime.MinValue, universal["2"]);
+        Assert.All(universal.Values, x => Assert.Equal(DateTimeKind.Utc, x.Kind));
+        Assert.Equal(bare, universal);
+        Assert.Equal(parsed, universal);
+        Assert.Equal(
+            universal.Select(x => x.Value.Ticks),
+            parsed.Select(x => x.Value.Ticks)
+        );
+        Assert.Equal(guarded["1"], universal["1"]);
+        Assert.Equal(DateTimeKind.Utc, guarded["1"]!.Value.Kind);
+        Assert.Equal(DateTimeKind.Utc, guarded["2"]!.Value.Kind);
+        Assert.Equal(new DateTimeOffset(DateTime.MaxValue, TimeSpan.Zero), instants["1"]);
+        Assert.Equal(new DateTimeOffset(DateTime.MinValue, TimeSpan.Zero), instants["2"]);
     }
 
     [Fact]
@@ -262,6 +519,40 @@ public sealed record ParsedUniversalDateTimeColumnTests : IClassFixture<Executio
         return moments
             .Select(x => new DateTime(x.Year, x.Month, 1, 0, 0, 0, DateTimeKind.Utc))
             .Select(x => new DateTime(x.Year, 1, 1, 0, 0, 0, DateTimeKind.Utc));
+    }
+
+    /// <summary>
+    /// The id of each row with a moment, and the moment parsed assuming UTC.
+    /// </summary>
+    private IQueryable<ValueTuple<string, DateTime>> Universally(IQueryable<IRow> rows)
+    {
+        return Named(rows)
+            .Select(x => new ValueTuple<string, DateTime>(
+                x.Cells[ValueId].Value.TextValue,
+                DateTime.Parse(
+                    x.Cells[Moment].Value.TextValue,
+                    CultureInfo.InvariantCulture,
+                    Universal
+                )
+            ));
+    }
+
+    /// <summary>
+    /// The id of each row, and its moment parsed assuming UTC where it has one, as
+    /// a nullable cell is read: null where the cell is empty.
+    /// </summary>
+    private IQueryable<ValueTuple<string, DateTime?>> Guardedly(IQueryable<IRow> rows)
+    {
+        return rows.Select(x => new ValueTuple<string, DateTime?>(
+            x.Cells[ValueId].Value.TextValue,
+            string.IsNullOrEmpty(x.Cells[Moment].Value.TextValue)
+                ? null
+                : DateTime.Parse(
+                    x.Cells[Moment].Value.TextValue,
+                    CultureInfo.InvariantCulture,
+                    Universal
+                )
+        ));
     }
 
     /// <summary>
