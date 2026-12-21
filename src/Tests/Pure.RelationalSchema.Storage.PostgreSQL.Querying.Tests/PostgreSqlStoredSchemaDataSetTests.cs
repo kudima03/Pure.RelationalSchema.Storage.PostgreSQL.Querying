@@ -1,8 +1,11 @@
 using System.Collections;
 using Pure.RelationalSchema.Abstractions.Table;
 using Pure.RelationalSchema.Storage.Abstractions;
+using String = Pure.Primitives.String.String;
 
 namespace Pure.RelationalSchema.Storage.PostgreSQL.Querying.Tests;
+
+using Table = Table.Table;
 
 public sealed record PostgreSqlStoredSchemaDataSetTests : IClassFixture<DatabaseFixture>
 {
@@ -66,6 +69,16 @@ public sealed record PostgreSqlStoredSchemaDataSetTests : IClassFixture<Database
 
         Assert.True(found);
         Assert.Equal(table, dataSet?.TableSchema);
+    }
+
+    [Fact]
+    public void IndexerThrowsKeyNotFoundExceptionForATableOutsideTheSchema()
+    {
+        PostgreSqlStoredSchemaDataSet dataSet = new(_fixture.Schema, _fixture.Connection);
+
+        _ = Assert.Throws<KeyNotFoundException>(() =>
+            dataSet[new Table(new String("Missing"), [], [])]
+        );
     }
 
     [Fact]
