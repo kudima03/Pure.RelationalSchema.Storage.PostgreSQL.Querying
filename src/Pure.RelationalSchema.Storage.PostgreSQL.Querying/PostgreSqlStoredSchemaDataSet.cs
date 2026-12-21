@@ -77,4 +77,19 @@ public sealed record PostgreSqlStoredSchemaDataSet : IPostgreSqlStoredSchemaData
     {
         return _storedDatasets.TryGetValue(key, out value);
     }
+
+    public bool Equals(PostgreSqlStoredSchemaDataSet? other)
+    {
+        throw new NotSupportedException();
+    }
+
+    public override int GetHashCode()
+    {
+        throw new NotSupportedException();
+    }
+
+    public override string ToString()
+    {
+        throw new NotSupportedException();
+    }
 }

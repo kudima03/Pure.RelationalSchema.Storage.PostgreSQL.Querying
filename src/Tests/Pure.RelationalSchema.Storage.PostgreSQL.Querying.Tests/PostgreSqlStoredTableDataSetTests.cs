@@ -13,6 +13,13 @@ public sealed record PostgreSqlStoredTableDataSetTests : IClassFixture<DatabaseF
         _fixture = fixture;
     }
 
+    private PostgreSqlStoredTableDataSet DataSet =>
+        new PostgreSqlStoredTableDataSet(
+            _fixture.Schema.Tables.First(),
+            _fixture.Schema,
+            _fixture.Connection
+        );
+
     [Fact]
     public void EnumeratesAsTyped()
     {
@@ -70,5 +77,37 @@ public sealed record PostgreSqlStoredTableDataSetTests : IClassFixture<DatabaseF
                 )
             )
         );
+    }
+
+    [Fact]
+    public void ThrowExceptionOnEquals()
+    {
+        _ = Assert.Throws<NotSupportedException>(() => DataSet.Equals(DataSet));
+    }
+
+    [Fact]
+    public void ThrowExceptionOnEqualsWithItself()
+    {
+        PostgreSqlStoredTableDataSet dataSet = DataSet;
+
+        _ = Assert.Throws<NotSupportedException>(() => dataSet.Equals(dataSet));
+    }
+
+    [Fact]
+    public void ThrowExceptionOnEqualsWithAnotherType()
+    {
+        _ = Assert.Throws<NotSupportedException>(() => DataSet.Equals(new object()));
+    }
+
+    [Fact]
+    public void ThrowExceptionOnGetHashCode()
+    {
+        _ = Assert.Throws<NotSupportedException>(() => DataSet.GetHashCode());
+    }
+
+    [Fact]
+    public void ThrowExceptionOnToString()
+    {
+        _ = Assert.Throws<NotSupportedException>(DataSet.ToString);
     }
 }

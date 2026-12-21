@@ -1,8 +1,11 @@
 using System.Collections;
 using Pure.RelationalSchema.Abstractions.Table;
 using Pure.RelationalSchema.Storage.Abstractions;
+using String = Pure.Primitives.String.String;
 
 namespace Pure.RelationalSchema.Storage.PostgreSQL.Querying.Tests;
+
+using Table = Table.Table;
 
 public sealed record PostgreSqlStoredSchemaDataSetTests : IClassFixture<DatabaseFixture>
 {
@@ -12,6 +15,9 @@ public sealed record PostgreSqlStoredSchemaDataSetTests : IClassFixture<Database
     {
         _fixture = fixture;
     }
+
+    private PostgreSqlStoredSchemaDataSet DataSet =>
+        new PostgreSqlStoredSchemaDataSet(_fixture.Schema, _fixture.Connection);
 
     [Fact]
     public void CountEqualsTablesCount()
@@ -69,6 +75,16 @@ public sealed record PostgreSqlStoredSchemaDataSetTests : IClassFixture<Database
     }
 
     [Fact]
+    public void IndexerThrowsKeyNotFoundExceptionForATableOutsideTheSchema()
+    {
+        PostgreSqlStoredSchemaDataSet dataSet = new(_fixture.Schema, _fixture.Connection);
+
+        _ = Assert.Throws<KeyNotFoundException>(() =>
+            dataSet[new Table(new String("Missing"), [], [])]
+        );
+    }
+
+    [Fact]
     public void ExposesConnection()
     {
         Assert.Same(
@@ -122,5 +138,37 @@ public sealed record PostgreSqlStoredSchemaDataSetTests : IClassFixture<Database
         PostgreSqlStoredSchemaDataSet dataSet = new(_fixture.Schema, _fixture.Connection);
 
         Assert.All(dataSet.Values, x => Assert.Empty(x.AsEnumerable()));
+    }
+
+    [Fact]
+    public void ThrowExceptionOnEquals()
+    {
+        _ = Assert.Throws<NotSupportedException>(() => DataSet.Equals(DataSet));
+    }
+
+    [Fact]
+    public void ThrowExceptionOnEqualsWithItself()
+    {
+        PostgreSqlStoredSchemaDataSet dataSet = DataSet;
+
+        _ = Assert.Throws<NotSupportedException>(() => dataSet.Equals(dataSet));
+    }
+
+    [Fact]
+    public void ThrowExceptionOnEqualsWithAnotherType()
+    {
+        _ = Assert.Throws<NotSupportedException>(() => DataSet.Equals(new object()));
+    }
+
+    [Fact]
+    public void ThrowExceptionOnGetHashCode()
+    {
+        _ = Assert.Throws<NotSupportedException>(() => DataSet.GetHashCode());
+    }
+
+    [Fact]
+    public void ThrowExceptionOnToString()
+    {
+        _ = Assert.Throws<NotSupportedException>(DataSet.ToString);
     }
 }

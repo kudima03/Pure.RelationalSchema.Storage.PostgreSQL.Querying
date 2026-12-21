@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Breaking:** updated `Pure.RelationalSchema.HashCodes` from 3.4.0 to 4.0.0 (with `Pure.HashCodes` 3.0.0), whose hashes differ, so the schema, table and column names this package reads change: tables created under the old names are no longer found. Existing storage must be renamed once to the new names (tracked by `Pure.RelationalSchema.Storage.PostgreSQL.Migration` #31) and persisted hashes recomputed.
+- **Breaking:** `Equals` of `PostgreSqlStoredSchemaDataSet` and `PostgreSqlStoredTableDataSet` throws `NotSupportedException`, as `GetHashCode` and `ToString` already did, also for an instance compared with itself, where it returned `true`. This also affects `==` and `!=` between two instances and `x == null` on a non-null variable: use `x is null` instead.
+- **Breaking:** the indexer of `PostgreSqlStoredSchemaDataSet` throws `KeyNotFoundException` for a table that is not in its schema, and so does a query that reads such a table inside a lambda (`parents.Where(p => store[missing].Any(...))`); they threw `NotSupportedException` (the query as one that cannot be translated).
+- Updated the `Linq.Expressions.Translation.PostgreSql` dependency from 0.1.0-preview.0.11.3 to 0.1.0-preview.0.11.4: a parse given a copy of `CultureInfo.InvariantCulture` (`double.Parse(text, comma)` with a changed decimal separator, negative sign or date pattern) throws `NotSupportedException`, where it was read as the invariant parse and returned values that differ from the same parse over the enumerated rows; only `CultureInfo.InvariantCulture` itself reads the column (refs #135).
+- Updated the dependencies: `Pure.Primitives` 4.1.0, `Pure.Collections.Generic` 0.1.0-preview.4.0.0, `Pure.Primitives.Choices` 2.0.0, `Pure.Primitives.String.Operations` 2.0.0, `Pure.RelationalSchema.Storage` 0.1.0-preview.9.0.0 and `Pure.RelationalSchema.Storage.PostgreSQL.Abstractions` 0.1.0-preview.0.2.1.
+
 ## [0.1.0-preview.0.13.4] - 2026-12-17
 
 ### Fixed

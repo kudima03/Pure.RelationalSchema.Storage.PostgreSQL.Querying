@@ -81,6 +81,16 @@ public sealed record PostgreSqlStoredTableDataSet : IStoredTableDataSet
         return _rowsAsync.GetAsyncEnumerator(cancellationToken);
     }
 
+    public bool Equals(PostgreSqlStoredTableDataSet? other)
+    {
+        throw new NotSupportedException();
+    }
+
+    public override int GetHashCode()
+    {
+        throw new NotSupportedException();
+    }
+
     public override string ToString()
     {
         throw new NotSupportedException();

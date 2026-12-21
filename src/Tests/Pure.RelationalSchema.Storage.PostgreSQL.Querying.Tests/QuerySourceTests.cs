@@ -170,6 +170,25 @@ public sealed record QuerySourceTests : IClassFixture<ExecutionFixture>
     }
 
     [Fact]
+    public void ThrowsKeyNotFoundExceptionForACapturedTableOutsideTheSchema()
+    {
+        PostgreSqlStoredSchemaDataSet store = Store;
+        IQueryable<IRow> parents = store[_fixture.Parents];
+
+        IQueryable<string> ids = parents
+            .Where(parent =>
+                store[_fixture.Entries]
+                    .Any(entry =>
+                        entry.Cells[EntryKey].Value.TextValue
+                        == parent.Cells[ParentKey].Value.TextValue
+                    )
+            )
+            .Select(x => x.Cells[ParentId].Value.TextValue);
+
+        _ = Assert.Throws<KeyNotFoundException>(() => ids.ToList());
+    }
+
+    [Fact]
     public void InlinesQueriesReturnedByMethodsInsideLambdas()
     {
         Enumeration.AssertSameElements(db =>
