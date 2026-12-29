@@ -2,6 +2,8 @@ using System.Collections;
 using System.Data;
 using System.Diagnostics.CodeAnalysis;
 using Pure.Collections.Generic;
+using Pure.Primitives.Abstractions.Bool;
+using Pure.Primitives.Bool;
 using Pure.Primitives.String.Operations;
 using Pure.RelationalSchema.Abstractions.Schema;
 using Pure.RelationalSchema.Abstractions.Table;
@@ -16,6 +18,20 @@ public sealed record PostgreSqlStoredSchemaDataSet : IPostgreSqlStoredSchemaData
     private readonly IReadOnlyDictionary<ITable, IStoredTableDataSet> _storedDatasets;
 
     public PostgreSqlStoredSchemaDataSet(ISchema schema, IDbConnection connection)
+        : this(schema, connection, new False()) { }
+
+    /// <summary>
+    /// The tables of the schema, whose rows, and those of the queries over them, are
+    /// returned as they are read when <paramref name="streamed"/> is true: the memory
+    /// they take does not grow with the result, but the connection runs nothing else
+    /// until the enumeration ends. Otherwise every row is read before the first is
+    /// returned, as in a query that also reads a table that is not streamed.
+    /// </summary>
+    public PostgreSqlStoredSchemaDataSet(
+        ISchema schema,
+        IDbConnection connection,
+        IBool streamed
+    )
         : this(
             schema,
             new Dictionary<ITable, ITable, IStoredTableDataSet>(
@@ -24,7 +40,8 @@ public sealed record PostgreSqlStoredSchemaDataSet : IPostgreSqlStoredSchemaData
                 table => new PostgreSqlStoredTableDataSet(
                     table,
                     new TrimmedHash(new HexString(new SchemaHash(schema))),
-                    connection
+                    connection,
+                    streamed
                 ),
                 table => new TableHash(table)
             ),
