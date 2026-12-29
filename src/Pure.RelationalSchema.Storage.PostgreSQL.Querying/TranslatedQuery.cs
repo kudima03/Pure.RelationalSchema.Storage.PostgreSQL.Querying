@@ -80,6 +80,15 @@ internal sealed record TranslatedQuery
         !ElementType.IsValueType || Nullable.GetUnderlyingType(ElementType) is not null;
 
     /// <summary>
+    /// Whether every table the query reads returns its rows as they are read.
+    /// </summary>
+    private bool IsStreamed =>
+        new QueryRoots()
+            .In(_call)
+            .OfType<PostgreSqlStoredTableDataSet>()
+            .All(x => x.IsStreamed);
+
+    /// <summary>
     /// The value an <c>...OrDefault</c> operator returns when no row is read: the
     /// default value it is given, otherwise that of the element type.
     /// </summary>
@@ -103,8 +112,9 @@ internal sealed record TranslatedQuery
     }
 
     /// <summary>
-    /// The values the rows of the SQL result are read as: the elements of a sequence
-    /// or of an element operator, or the one value of an aggregate.
+    /// The elements of a sequence, read all before the first is returned unless every
+    /// table the query reads is streamed: the connection a table that is not streamed
+    /// is read on stays free while its rows are enumerated.
     /// </summary>
     /// <exception cref="NotSupportedException">
     /// The operator reads no stored table, reads sources other than stored tables and
@@ -112,9 +122,26 @@ internal sealed record TranslatedQuery
     /// of different tables, its result cannot be read, or the translator cannot turn
     /// it into SQL.
     /// </exception>
-    public IReadOnlyList<object?> Values()
+    public IEnumerable<object?> Values()
     {
-        return Statement().Values();
+        TranslatedStatement statement = Statement();
+        return IsStreamed ? statement : statement.ToList();
+    }
+
+    /// <summary>
+    /// The elements of a sequence as <see cref="Values"/> returns them, read
+    /// asynchronously.
+    /// </summary>
+    /// <exception cref="NotSupportedException">
+    /// The operator reads no stored table, reads sources other than stored tables and
+    /// in-memory sequences, reads tables of more than one connection, combines rows
+    /// of different tables, its result cannot be read, or the translator cannot turn
+    /// it into SQL.
+    /// </exception>
+    public IAsyncEnumerable<object?> ValuesAsync()
+    {
+        TranslatedStatement statement = Statement();
+        return IsStreamed ? statement : new BufferedAsyncEnumerable<object?>(statement);
     }
 
     /// <summary>

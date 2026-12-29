@@ -10,8 +10,8 @@ namespace Pure.RelationalSchema.Storage.PostgreSQL.Querying;
 /// The rows of a stored table, read asynchronously with its
 /// <see cref="SelectAllStatement"/> when the connection is a
 /// <see cref="DbConnection"/>, otherwise as <see cref="RowsEnumerable"/> reads them.
-/// Every row is read before the first is returned, so that the connection is free
-/// for the queries run while the rows are enumerated.
+/// Each row is returned as it is read, so the connection is busy until the
+/// enumeration ends; <see cref="BufferedAsyncEnumerable{T}"/> reads them all first.
 /// </summary>
 internal sealed record RowsAsyncEnumerable : IAsyncEnumerable<IRow>
 {
@@ -33,31 +33,24 @@ internal sealed record RowsAsyncEnumerable : IAsyncEnumerable<IRow>
     )
     {
         cancellationToken.ThrowIfCancellationRequested();
-        IReadOnlyList<IRow> rows = _connection is DbConnection connection
-            ? await ReadAsync(connection, cancellationToken)
-            : [.. new RowsEnumerable(_connection, _schemaName, _table)];
-        foreach (IRow row in rows)
+        if (_connection is not DbConnection connection)
         {
-            yield return row;
+            foreach (IRow row in new RowsEnumerable(_connection, _schemaName, _table))
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                yield return row;
+            }
+            yield break;
         }
-    }
-
-    private async Task<IReadOnlyList<IRow>> ReadAsync(
-        DbConnection connection,
-        CancellationToken cancellationToken
-    )
-    {
         await using DbCommand command = connection.CreateCommand();
         command.CommandText = new SelectAllStatement(_table, _schemaName).TextValue;
         await using DbDataReader reader = await command.ExecuteReaderAsync(
             cancellationToken
         );
         RowReader rows = new(_table);
-        List<IRow> read = [];
         while (await reader.ReadAsync(cancellationToken))
         {
-            read.Add(rows.Row(reader, 0)!);
+            yield return rows.Row(reader, 0)!;
         }
-        return read;
     }
 }

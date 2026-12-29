@@ -7,9 +7,9 @@ using Pure.RelationalSchema.Storage.Abstractions;
 namespace Pure.RelationalSchema.Storage.PostgreSQL.Querying;
 
 /// <summary>
-/// The rows of a stored table, read with its <see cref="SelectAllStatement"/>. Every
-/// row is read before the first is returned, so that the connection is free for the
-/// queries run while the rows are enumerated.
+/// The rows of a stored table, read with its <see cref="SelectAllStatement"/>. Each
+/// row is returned as it is read, so the connection is busy until the enumeration
+/// ends; <see cref="BufferedEnumerable{T}"/> reads them all first.
 /// </summary>
 internal sealed record RowsEnumerable : IEnumerable<IRow>
 {
@@ -32,12 +32,10 @@ internal sealed record RowsEnumerable : IEnumerable<IRow>
         command.CommandText = new SelectAllStatement(_table, _schemaName).TextValue;
         using IDataReader reader = command.ExecuteReader();
         RowReader rows = new(_table);
-        ICollection<IRow> read = [];
         while (reader.Read())
         {
-            read.Add(rows.Row(reader, 0)!);
+            yield return rows.Row(reader, 0)!;
         }
-        return read.GetEnumerator();
     }
 
     IEnumerator IEnumerable.GetEnumerator()

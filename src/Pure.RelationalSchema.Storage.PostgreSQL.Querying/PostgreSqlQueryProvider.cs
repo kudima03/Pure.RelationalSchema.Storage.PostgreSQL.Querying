@@ -30,10 +30,7 @@ internal sealed record PostgreSqlQueryProvider : IQueryProvider
             return table.Rows;
         }
         TranslatedQuery translated = Translated(query);
-        IReadOnlyList<object?> values = translated.Values();
-        return translated.IsSequence ? values
-            : translated.IsElement ? Element(values, translated)
-            : values[0];
+        return translated.IsSequence ? translated.Values() : Value(translated);
     }
 
     public TResult Execute<TResult>(Expression expression)
@@ -44,13 +41,9 @@ internal sealed record PostgreSqlQueryProvider : IQueryProvider
             return (TResult)table.Rows;
         }
         TranslatedQuery translated = Translated<TResult>(query);
-        IReadOnlyList<object?> values = translated.Values();
-        if (translated.IsSequence)
-        {
-            return Sequence<TResult>(values, translated);
-        }
-        object? value = translated.IsElement ? Element(values, translated) : values[0];
-        return (TResult)value!;
+        return translated.IsSequence
+            ? Sequence<TResult>(translated)
+            : (TResult)Value(translated)!;
     }
 
     /// <summary>
@@ -80,7 +73,7 @@ internal sealed record PostgreSqlQueryProvider : IQueryProvider
         return new AsyncValues<T>(
             query is ConstantExpression { Value: PostgreSqlStoredTableDataSet table }
                 ? table
-                : Translated(query).Statement()
+                : Translated(query).ValuesAsync()
         );
     }
 
@@ -159,11 +152,9 @@ internal sealed record PostgreSqlQueryProvider : IQueryProvider
     /// the query through the provider can name: the rows of a table or the values as
     /// they are. The queryable of any element type enumerates its own elements.
     /// </summary>
-    private static TResult Sequence<TResult>(
-        IReadOnlyList<object?> values,
-        TranslatedQuery translated
-    )
+    private static TResult Sequence<TResult>(TranslatedQuery translated)
     {
+        IEnumerable<object?> values = translated.Values();
         object sequence =
             translated.ElementType == typeof(IRow) ? values.Cast<IRow>() : values;
         return sequence is TResult typed
@@ -172,6 +163,16 @@ internal sealed record PostgreSqlQueryProvider : IQueryProvider
                 $"The sequence of {translated.ElementType} returned by the query "
                     + $"operator {translated.Name} is read by enumerating the query."
             );
+    }
+
+    /// <summary>
+    /// The element or the aggregate the operator returns, whose few rows are read
+    /// whether the tables are streamed or not.
+    /// </summary>
+    private static object? Value(TranslatedQuery translated)
+    {
+        IReadOnlyList<object?> values = [.. translated.Statement()];
+        return translated.IsElement ? Element(values, translated) : values[0];
     }
 
     /// <summary>

@@ -1,4 +1,4 @@
-using System.Collections.ObjectModel;
+using System.Collections;
 using System.Data;
 using System.Data.Common;
 
@@ -9,11 +9,13 @@ namespace Pure.RelationalSchema.Storage.PostgreSQL.Querying;
 /// one statement whose rows are read as the values of the result. Enumerated
 /// asynchronously, it runs with <see cref="DbCommand.ExecuteReaderAsync(
 /// CancellationToken)"/> when the connection is a <see cref="DbConnection"/>,
-/// otherwise as <see cref="Values"/> runs it. Every value is read before the first
-/// is returned, so that the connection is free for the queries run while the values
-/// are enumerated.
+/// otherwise synchronously. Each value is returned as its row is read, so the
+/// connection is busy until the enumeration ends; <see cref="BufferedEnumerable{T}"/>
+/// and <see cref="BufferedAsyncEnumerable{T}"/> read them all first.
 /// </summary>
-internal sealed record TranslatedStatement : IAsyncEnumerable<object?>
+internal sealed record TranslatedStatement
+    : IEnumerable<object?>,
+        IAsyncEnumerable<object?>
 {
     private readonly IDbConnection _connection;
 
@@ -39,18 +41,21 @@ internal sealed record TranslatedStatement : IAsyncEnumerable<object?>
     /// <exception cref="NotSupportedException">
     /// The SQL returns another number of columns than the result is read from.
     /// </exception>
-    public IReadOnlyList<object?> Values()
+    public IEnumerator<object?> GetEnumerator()
     {
         using IDbCommand command = _connection.CreateCommand();
         command.CommandText = _sql;
         using IDataReader result = command.ExecuteReader();
         Validate(result);
-        Collection<object?> values = [];
         while (result.Read())
         {
-            values.Add(_reader.Read(result, 0));
+            yield return _reader.Read(result, 0);
         }
-        return values;
+    }
+
+    IEnumerator IEnumerable.GetEnumerator()
+    {
+        return GetEnumerator();
     }
 
     public async IAsyncEnumerator<object?> GetAsyncEnumerator(
@@ -58,32 +63,25 @@ internal sealed record TranslatedStatement : IAsyncEnumerable<object?>
     )
     {
         cancellationToken.ThrowIfCancellationRequested();
-        IReadOnlyList<object?> values = _connection is DbConnection connection
-            ? await ValuesAsync(connection, cancellationToken)
-            : Values();
-        foreach (object? value in values)
+        if (_connection is not DbConnection connection)
         {
-            yield return value;
+            foreach (object? value in this)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                yield return value;
+            }
+            yield break;
         }
-    }
-
-    private async Task<IReadOnlyList<object?>> ValuesAsync(
-        DbConnection connection,
-        CancellationToken cancellationToken
-    )
-    {
         await using DbCommand command = connection.CreateCommand();
         command.CommandText = _sql;
         await using DbDataReader result = await command.ExecuteReaderAsync(
             cancellationToken
         );
         Validate(result);
-        Collection<object?> values = [];
         while (await result.ReadAsync(cancellationToken))
         {
-            values.Add(_reader.Read(result, 0));
+            yield return _reader.Read(result, 0);
         }
-        return values;
     }
 
     private void Validate(IDataRecord result)

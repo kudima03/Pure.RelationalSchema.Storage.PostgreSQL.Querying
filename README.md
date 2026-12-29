@@ -80,9 +80,24 @@ var totals = customers
 
 `IStoredTableDataSet` is both `IQueryable<IRow>` and `IAsyncEnumerable<IRow>`, so with `System.Linq.Async` (or .NET 10's `System.Linq.AsyncEnumerable`) in scope, compose over it as `IQueryable<IRow>` to pick the translated operators. A table used inside a lambda of a query — captured as a variable of any of its types (`IQueryable<IRow>`, `IStoredTableDataSet`, `IEnumerable<IRow>`), read through the indexer of a schema data set, or returned by a method or an invoked delegate — is a source of the same statement, and so is any query over stored tables held the same way, also as an `IEnumerable<T>` or by a constant of the tree. A lambda kept in a variable and handed to an operator inside the tree (the selector of a marker call, say) is read as if written in place. A call of a query operator of its own (a method that returns `source.Provider.CreateQuery(Call(method, ...))`, two such operators that call each other, or one that refuses this provider with `NotSupportedException` when called) is left in the tree, its arguments inlined, where it is refused with `NotSupportedException` like any call the translator does not know; a query whose tree reads itself without holding a table is refused the same way, rather than evaluated without end.
 
-Enumerating a table, synchronously or asynchronously, reads every row before returning the first, so queries can run on the connection inside the loop. Asynchronous enumeration over a connection that is not a `DbConnection` (a decorator, for instance) reads synchronously, after checking the token: one cancelled before the enumeration starts throws `OperationCanceledException` over any connection.
+Enumerating a table, synchronously or asynchronously, reads every row before returning the first, so queries can run on the connection inside the loop (see [Streaming](#streaming) to turn that off). Asynchronous enumeration over a connection that is not a `DbConnection` (a decorator, for instance) reads synchronously, after checking the token: one cancelled before the enumeration starts throws `OperationCanceledException` over any connection.
 
 A translated sequence query (`users.Where(...).Select(...)`, or any query `Provider.CreateQuery<T>` creates) is also an `IAsyncEnumerable<T>` of its element type: enumerated asynchronously, its statement runs with `ExecuteReaderAsync` and the token, which cancels it in PostgreSQL, and every row is read before the first is returned, as for a table. A query that cannot be translated throws `NotSupportedException` from `GetAsyncEnumerator`, before any statement runs. The untyped query of `Provider.CreateQuery(expression)`, scalar results (`Count`, `Sum`, ...) and element results (`First`, `Single`, ...) still run synchronously.
+
+### Streaming
+
+By default the whole result is in memory before the first row is returned. Pass `new True()` (from `Pure.Primitives.Bool`) as the last argument of either data set to return each row as it is read instead:
+
+```csharp
+IQueryable<IRow> orders =
+    new PostgreSqlStoredSchemaDataSet(schema, connection, new True())[ordersTable];
+```
+
+It applies to the rows of the tables and to every sequence query over them, synchronous and asynchronous. A query that also reads a table that is not streamed is read in full first. While a streamed result is enumerated:
+
+- **The connection is busy.** Another query on it throws (`NpgsqlOperationInProgressException` with Npgsql) until the enumeration ends or its enumerator is disposed. Use another connection, or a data set that is not streamed, to query inside the loop.
+- **An error may come after some rows**, when a later row cannot be read or the statement fails while it runs.
+- **Leaving the loop early** stores no more rows, but Npgsql still receives the rest of the result when the enumerator is disposed. The statement is not cancelled, as that would abort a transaction of the caller. Limit the query with `Take`, or cancel the token of an asynchronous enumeration and let it throw, which cancels the statement in PostgreSQL.
 
 ### In-memory sequences
 

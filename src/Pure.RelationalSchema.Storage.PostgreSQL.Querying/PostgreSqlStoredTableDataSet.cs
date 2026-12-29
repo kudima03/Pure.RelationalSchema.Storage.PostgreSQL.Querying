@@ -1,7 +1,9 @@
 using System.Collections;
 using System.Data;
 using System.Linq.Expressions;
+using Pure.Primitives.Abstractions.Bool;
 using Pure.Primitives.Abstractions.String;
+using Pure.Primitives.Bool;
 using Pure.Primitives.String.Operations;
 using Pure.RelationalSchema.Abstractions.Schema;
 using Pure.RelationalSchema.Abstractions.Table;
@@ -19,19 +21,50 @@ public sealed record PostgreSqlStoredTableDataSet : IStoredTableDataSet
         ISchema schema,
         IDbConnection connection
     )
-        : this(tableSchema, new HexString(new SchemaHash(schema)), connection) { }
+        : this(tableSchema, schema, connection, new False()) { }
+
+    /// <summary>
+    /// The table whose rows, and those of the queries over it, are returned as they
+    /// are read when <paramref name="streamed"/> is true: the memory they take does not
+    /// grow with the result, but the connection runs nothing else until the
+    /// enumeration ends. Otherwise every row is read before the first is returned.
+    /// </summary>
+    public PostgreSqlStoredTableDataSet(
+        ITable tableSchema,
+        ISchema schema,
+        IDbConnection connection,
+        IBool streamed
+    )
+        : this(
+            tableSchema,
+            new HexString(new SchemaHash(schema)),
+            connection,
+            streamed
+        )
+    { }
 
     public PostgreSqlStoredTableDataSet(
         ITable tableSchema,
         IString schemaName,
         IDbConnection connection
     )
+        : this(tableSchema, schemaName, connection, new False()) { }
+
+    /// <inheritdoc cref="PostgreSqlStoredTableDataSet(
+    /// ITable, ISchema, IDbConnection, IBool)"/>
+    public PostgreSqlStoredTableDataSet(
+        ITable tableSchema,
+        IString schemaName,
+        IDbConnection connection,
+        IBool streamed
+    )
         : this(
             tableSchema,
             new RowsEnumerable(connection, schemaName, tableSchema),
             new RowsAsyncEnumerable(connection, schemaName, tableSchema),
             connection,
-            schemaName
+            schemaName,
+            streamed.BoolValue
         )
     { }
 
@@ -40,11 +73,13 @@ public sealed record PostgreSqlStoredTableDataSet : IStoredTableDataSet
         IEnumerable<IRow> rows,
         IAsyncEnumerable<IRow> rowsAsync,
         IDbConnection connection,
-        IString schemaName
+        IString schemaName,
+        bool isStreamed
     )
     {
-        Rows = rows;
-        _rowsAsync = rowsAsync;
+        Rows = isStreamed ? rows : new BufferedEnumerable<IRow>(rows);
+        _rowsAsync = isStreamed ? rowsAsync : new BufferedAsyncEnumerable<IRow>(rowsAsync);
+        IsStreamed = isStreamed;
         TableSchema = tableSchema;
         Connection = connection;
         SchemaName = schemaName;
@@ -53,6 +88,8 @@ public sealed record PostgreSqlStoredTableDataSet : IStoredTableDataSet
     public IString SchemaName { get; }
 
     internal IEnumerable<IRow> Rows { get; }
+
+    internal bool IsStreamed { get; }
 
     public IDbConnection Connection { get; }
 
