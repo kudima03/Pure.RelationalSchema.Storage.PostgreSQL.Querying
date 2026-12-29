@@ -5,6 +5,12 @@ All notable changes to `Pure.RelationalSchema.Storage.PostgreSQL.Querying` are d
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.0-preview.1.1.0] - 2026-12-29
+
+### Added
+
+- Opt-in streaming of query results (#156): `PostgreSqlStoredSchemaDataSet` and `PostgreSqlStoredTableDataSet` have constructors that take `IBool streamed`. Given `new True()`, the rows of a table and the elements of a query are returned as they are read, synchronously and asynchronously, so the memory they take does not grow with the result, but the connection runs nothing else until the enumeration ends. A query is streamed only when every table it reads is streamed; element and aggregate results are always read in full. The existing constructors are unchanged: every row is read before the first is returned.
+
 ## [0.1.0-preview.1.0.0] - 2026-12-21
 
 ### Changed
